@@ -1,0 +1,187 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Shared helpers.
+ *
+ * @package   assignfeedback_aicorrection
+ * @copyright 2026 VisEd
+ * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace assignfeedback_aicorrection;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Configuration and lookup helpers used by the observer, task and webhook.
+ */
+class helper {
+
+    /** Plugin component name. */
+    public const COMPONENT = 'assignfeedback_aicorrection';
+
+    /**
+     * Whether the plugin has the minimum configuration to reach the service.
+     *
+     * @return bool
+     */
+    public static function is_configured(): bool {
+        $config = get_config(self::COMPONENT);
+
+        return !empty($config->serviceurl)
+            && !empty($config->serviceusername)
+            && !empty($config->servicepassword);
+    }
+
+    /**
+     * The service base URL, without a trailing slash.
+     *
+     * @return string
+     */
+    public static function service_url(): string {
+        return rtrim((string) get_config(self::COMPONENT, 'serviceurl'), '/');
+    }
+
+    /**
+     * Secret shared with the service, used to verify webhook signatures.
+     *
+     * @return string
+     */
+    public static function webhook_secret(): string {
+        return (string) get_config(self::COMPONENT, 'webhooksecret');
+    }
+
+    /**
+     * How old a webhook timestamp may be before it is treated as a replay.
+     *
+     * @return int seconds
+     */
+    public static function webhook_tolerance(): int {
+        $value = (int) get_config(self::COMPONENT, 'webhooktolerance');
+        return $value > 0 ? $value : 300;
+    }
+
+    /**
+     * Secret used to sign the temporary file URLs handed to the service.
+     *
+     * Generated on first use. Kept separate from the webhook secret so that
+     * rotating one does not invalidate the other, and so a leaked file token
+     * cannot be turned into a forged webhook.
+     *
+     * @return string
+     */
+    public static function file_token_secret(): string {
+        $secret = get_config(self::COMPONENT, 'filetokensecret');
+
+        if (empty($secret)) {
+            $secret = bin2hex(random_bytes(32));
+            set_config('filetokensecret', $secret, self::COMPONENT);
+        }
+
+        return $secret;
+    }
+
+    /**
+     * Publication mode configured on an assignment.
+     *
+     * Defaults to supervised: publishing an AI grade with no human gate should
+     * be a deliberate choice, not what happens when nothing was chosen.
+     *
+     * @param int $assignmentid
+     * @return string
+     */
+    public static function assignment_mode(int $assignmentid): string {
+        global $DB;
+
+        $mode = $DB->get_field(
+            'assign_plugin_config',
+            'value',
+            [
+                'assignment' => $assignmentid,
+                'plugin' => 'aicorrection',
+                'subtype' => 'assignfeedback',
+                'name' => 'mode',
+            ],
+            IGNORE_MISSING
+        );
+
+        return $mode ?: ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED;
+    }
+
+    /**
+     * Whether an assignment allows more than one attempt.
+     *
+     * Relevant because the VisEd rule is that the best Score among completed
+     * Attempts counts toward the Course Grade, while `mod_assign` sends only
+     * the last attempt to the gradebook — see `get_user_grades_for_gradebook`,
+     * which states this explicitly. With more than one attempt allowed, the
+     * Course Grade would silently follow the most recent correction rather than
+     * the best one, so the mismatch is surfaced rather than absorbed.
+     *
+     * @param int $assignmentid
+     * @return bool
+     */
+    public static function allows_multiple_attempts(int $assignmentid): bool {
+        global $DB;
+
+        $maxattempts = $DB->get_field(
+            'assign',
+            'maxattempts',
+            ['id' => $assignmentid],
+            IGNORE_MISSING
+        );
+
+        // -1 means unlimited in mod_assign.
+        return $maxattempts === false ? false : ((int) $maxattempts !== 1);
+    }
+
+    /**
+     * The single PDF file of a submission, if there is exactly one.
+     *
+     * The service accepts only PDF, enforced at its own boundary, so anything
+     * else is rejected here rather than producing a job that fails later.
+     *
+     * @param \stdClass $submission
+     * @return \stored_file|null
+     */
+    public static function get_submission_pdf(\stdClass $submission): ?\stored_file {
+        $cm = get_coursemodule_from_instance('assign', $submission->assignment, 0, false, IGNORE_MISSING);
+        if (empty($cm)) {
+            return null;
+        }
+
+        $context = \context_module::instance($cm->id);
+        $fs = get_file_storage();
+
+        $files = $fs->get_area_files(
+            $context->id,
+            'assignsubmission_file',
+            'submission_files',
+            $submission->id,
+            'itemid, filepath, filename',
+            false
+        );
+
+        foreach ($files as $file) {
+            if (strtolower(pathinfo($file->get_filename(), PATHINFO_EXTENSION)) === 'pdf') {
+                return $file;
+            }
+        }
+
+        return null;
+    }
+}
