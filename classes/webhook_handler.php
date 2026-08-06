@@ -1,0 +1,231 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Webhook verification and result handling.
+ *
+ * @package   assignfeedback_aicorrection
+ * @copyright 2026 VisEd
+ * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace assignfeedback_aicorrection;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Verifies incoming webhooks and records the correction result.
+ *
+ * Kept out of webhook.php so it can be exercised without an HTTP request.
+ */
+class webhook_handler {
+
+    /** Signature header prefix used by the service. */
+    private const SIGNATURE_PREFIX = 'sha256=';
+
+    /**
+     * Verify the HMAC signature of a delivery.
+     *
+     * Verified over the raw body: re-encoding the decoded JSON would produce
+     * different bytes and never match.
+     *
+     * @param string $rawbody exact bytes received
+     * @param string $signature value of X-Webhook-Signature
+     * @param string $timestamp value of X-Webhook-Timestamp
+     * @return bool
+     */
+    public static function verify_signature(
+        string $rawbody,
+        string $signature,
+        string $timestamp
+    ): bool {
+        $secret = helper::webhook_secret();
+
+        // Refuse rather than accept everything when no secret is configured.
+        // Verification that silently passes is worse than none, because it
+        // looks like protection.
+        if ($secret === '') {
+            return false;
+        }
+
+        if ($timestamp === '' || !ctype_digit($timestamp)) {
+            return false;
+        }
+
+        // Replay window. The timestamp is inside the signed material, so it
+        // cannot be moved forward without breaking the signature — which is
+        // what makes this check meaningful rather than decorative.
+        if (abs(time() - (int) $timestamp) > helper::webhook_tolerance()) {
+            return false;
+        }
+
+        $expected = self::SIGNATURE_PREFIX
+            . hash_hmac('sha256', $timestamp . '.' . $rawbody, $secret);
+
+        return hash_equals($expected, $signature);
+    }
+
+    /**
+     * Apply a verified payload.
+     *
+     * @param array $payload decoded webhook body
+     * @return string one of: updated, ignored, notfound
+     */
+    public static function handle(array $payload): string {
+        global $DB;
+
+        $jobid = (string) ($payload['job_id'] ?? '');
+        if ($jobid === '') {
+            return 'ignored';
+        }
+
+        // Pre-analysis carries no grade; it is a pre-submission check and has
+        // nothing to record against a grade row.
+        if (($payload['job_type'] ?? '') === 'pre-analysis') {
+            return 'ignored';
+        }
+
+        $correction = $DB->get_record(
+            'assignfeedback_aicorrection',
+            ['jobid' => $jobid],
+            '*',
+            IGNORE_MISSING
+        );
+
+        if (empty($correction)) {
+            // The row is created when the job is submitted, so a job_id we do
+            // not know is either from another site sharing the secret, or a
+            // delivery for a deleted assignment.
+            return 'notfound';
+        }
+
+        $status = (string) ($payload['status'] ?? '');
+
+        if ($status === 'failed') {
+            $DB->update_record('assignfeedback_aicorrection', (object) [
+                'id' => $correction->id,
+                'status' => 'failed',
+                'errormessage' => (string) ($payload['error_message'] ?? ''),
+                'schemaversion' => (string) ($payload['schema_version'] ?? ''),
+                'timemodified' => time(),
+            ]);
+            return 'updated';
+        }
+
+        if ($status !== 'completed') {
+            return 'ignored';
+        }
+
+        // grade_100 is the VisEd Score. `analysis_data.score` is the same value
+        // on a 0-10 scale and is deprecated; the service announces that in
+        // `deprecations`, so only grade_100 is read here.
+        $grade100 = $payload['grade_100'] ?? null;
+        $analysisdata = $payload['analysis_data'] ?? [];
+
+        $feedback = '';
+        if (is_array($analysisdata) && isset($analysisdata['analysis'])) {
+            $feedback = (string) $analysisdata['analysis'];
+        }
+
+        $itemscores = $payload['item_scores'] ?? null;
+
+        $DB->update_record('assignfeedback_aicorrection', (object) [
+            'id' => $correction->id,
+            'status' => 'completed',
+            'grade100' => $grade100 === null ? null : (float) $grade100,
+            'feedbackhtml' => $feedback,
+            'itemscores' => $itemscores === null ? null : json_encode($itemscores),
+            'schemaversion' => (string) ($payload['schema_version'] ?? ''),
+            'errormessage' => null,
+            'timemodified' => time(),
+        ]);
+
+        // Publishing is only automatic in Autocorrected mode. In Supervised the
+        // result waits for a teacher, which is the default.
+        if ($grade100 !== null
+            && helper::assignment_mode((int) $correction->assignment)
+                === ASSIGNFEEDBACK_AICORRECTION_MODE_AUTO) {
+            self::publish_grade($correction, (float) $grade100);
+        }
+
+        return 'updated';
+    }
+
+    /**
+     * Write the score to the assignment grade and push it to the gradebook.
+     *
+     * @param \stdClass $correction
+     * @param float $grade100
+     * @return void
+     */
+    private static function publish_grade(\stdClass $correction, float $grade100): void {
+        global $DB, $CFG;
+
+        require_once($CFG->dirroot . '/mod/assign/locallib.php');
+
+        $graderecord = $DB->get_record(
+            'assign_grades',
+            ['id' => $correction->grade],
+            '*',
+            IGNORE_MISSING
+        );
+        if (empty($graderecord)) {
+            return;
+        }
+
+        $cm = get_coursemodule_from_instance(
+            'assign',
+            $correction->assignment,
+            0,
+            false,
+            IGNORE_MISSING
+        );
+        if (empty($cm)) {
+            return;
+        }
+
+        $course = $DB->get_record('course', ['id' => $cm->course], '*', IGNORE_MISSING);
+        if (empty($course)) {
+            return;
+        }
+
+        $context = \context_module::instance($cm->id);
+        $assign = new \assign($context, $cm, $course);
+
+        // The service always reports 0-100; the assignment's own maximum may
+        // differ, so the value is rescaled rather than written through.
+        $maxgrade = (float) $assign->get_instance()->grade;
+        if ($maxgrade <= 0) {
+            // Scale-based or ungraded assignment. Mapping a percentage onto an
+            // arbitrary scale would invent a meaning the service did not send.
+            return;
+        }
+
+        $graderecord->grade = round($grade100 / 100 * $maxgrade, 5);
+
+        // Attributed to no user: this was not a person's judgement, and
+        // crediting a teacher would misrepresent who graded.
+        $graderecord->grader = -1;
+
+        $assign->update_grade($graderecord);
+
+        $DB->update_record('assignfeedback_aicorrection', (object) [
+            'id' => $correction->id,
+            'status' => 'published',
+            'timemodified' => time(),
+        ]);
+    }
+}

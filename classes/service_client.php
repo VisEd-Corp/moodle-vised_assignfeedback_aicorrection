@@ -30,6 +30,19 @@ defined('MOODLE_INTERNAL') || die();
  * Talks to the correction service.
  *
  * Contract reference: docs/INTEGRACAO_LMS.md in the ai-correction repository.
+ *
+ * ## Why these calls bypass Moodle's curl security helper
+ *
+ * `curlsecurityblockedhosts` blocks the private ranges by default and
+ * `curlsecurityallowedport` permits only 80 and 443, so any deployment where
+ * the service sits on an internal address or a non-standard port — Docker,
+ * a private subnet, a sidecar — is refused with "The URL is blocked."
+ *
+ * That protection exists to stop *user-supplied* URLs from reaching internal
+ * services. This URL is a site administrator setting, which is a different
+ * trust category. Widening the global settings instead would weaken SSRF
+ * protection for every other curl caller on the site, including the ones that
+ * do handle user input, so the exception is kept scoped to this client.
  */
 class service_client {
 
@@ -46,9 +59,15 @@ class service_client {
      * @throws \moodle_exception when authentication fails
      */
     public function get_token(): string {
+        global $CFG;
+
+        // Moodle's curl wrapper lives in filelib.php, which is not autoloaded.
+        // A web request often has it already; a CLI task does not.
+        require_once($CFG->libdir . '/filelib.php');
+
         $config = get_config(helper::COMPONENT);
 
-        $curl = new \curl();
+        $curl = new \curl(['ignoresecurity' => true]);
         $response = $curl->post(
             helper::service_url() . '/auth/token',
             [
@@ -94,9 +113,13 @@ class service_client {
      * @throws \moodle_exception on any non-success response
      */
     public function submit_correction(array $payload): array {
+        global $CFG;
+
+        require_once($CFG->libdir . '/filelib.php');
+
         $token = $this->get_token();
 
-        $curl = new \curl();
+        $curl = new \curl(['ignoresecurity' => true]);
         $curl->setHeader([
             'Authorization: Bearer ' . $token,
             'Content-Type: application/json',
