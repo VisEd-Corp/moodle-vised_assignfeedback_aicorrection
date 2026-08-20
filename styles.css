@@ -1,0 +1,32 @@
+/* Styles for assignfeedback_aicorrection.
+ *
+ * The feedback body is HTML composed by the correction service and rendered
+ * through format_text(), so it arrives as ordinary block content with no
+ * classes of its own. These rules only keep it from running flush against the
+ * score above it and the disclosure below.
+ *
+ * Deliberately minimal: the theme owns typography and colour. A plugin that
+ * restyles feedback text fights every theme it is installed under.
+ */
+
+.assignfeedback_aicorrection_feedback {
+    margin: 0.75em 0;
+}
+
+/* Long documents come back with several paragraphs; the first and last should
+   not add space the surrounding layout already provides. */
+.assignfeedback_aicorrection_feedback > :first-child {
+    margin-top: 0;
+}
+
+.assignfeedback_aicorrection_feedback > :last-child {
+    margin-bottom: 0;
+}
+
+/* The service may return tables for per-item breakdowns. Without this they
+   push the grading table sideways on narrow screens. */
+.assignfeedback_aicorrection_feedback table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+}

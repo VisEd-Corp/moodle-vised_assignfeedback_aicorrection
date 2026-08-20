@@ -34,8 +34,8 @@ $plugin->requires  = 2026042000;
 $plugin->maturity  = MATURITY_ALPHA;
 $plugin->release   = '0.1.0';
 
-// Feedback subplugins are ordered in the grading form; the AI result is shown
-// before the teacher's own comments so a supervised review reads top-down.
-$plugin->dependencies = [
-    'mod_assign' => ANY_VERSION,
-];
+// No `dependencies` entry: a feedback subplugin of mod_assign depends on it by
+// definition, and declaring it again only invites a redundant check.
+//
+// `requires` is the 5.2 branching date, which is what Moodle compares against.
+// Verified: Moodle 5.2.1 reports $version = 2026042001.00, so this installs.
