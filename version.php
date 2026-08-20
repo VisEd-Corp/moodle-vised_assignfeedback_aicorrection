@@ -25,14 +25,14 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'assignfeedback_aicorrection';
-$plugin->version   = 2026082000;
+$plugin->version   = 2026082001;
 
 // Moodle 5.2. The 5.x tree moved the webroot into public/ and the CLI scripts
 // out of it, so this plugin does not support earlier branches.
 $plugin->requires  = 2026042000;
 
 $plugin->maturity  = MATURITY_ALPHA;
-$plugin->release   = '0.1.0';
+$plugin->release   = '0.2.0';
 
 // No `dependencies` entry: a feedback subplugin of mod_assign depends on it by
 // definition, and declaring it again only invites a redundant check.

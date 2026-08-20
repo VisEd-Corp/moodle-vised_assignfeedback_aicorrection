@@ -129,6 +129,36 @@ Range. It does apply one combination rule: when an assignment allows several
 attempts, the **best** Score among them is what reaches the gradebook, because
 `mod_assign` on its own sends the most recent one.
 
+## Recovering a lost result
+
+A correction reaches its grade over a webhook, so a delivery lost for good would
+otherwise leave the row at `awaitingcorrection` forever. The scheduled task
+**Recover corrections whose result never arrived** watches for that, every
+fifteen minutes.
+
+It does not read the result and apply it. `GET /api/v1/correction/{job_id}`
+returns the service's internal task dict, where the grade still sits inside
+`analysis_data` and no `schema_version` is set — reading it would mean
+reimplementing the promotion the service does when it builds a webhook payload.
+Instead the task asks the service to **send the webhook again**, so the service
+formats and signs it and `webhook.php` applies it through the same verified path
+as a first delivery.
+
+Three settings bound it:
+
+| Setting | Default | What it decides |
+|---|---|---|
+| Grace period | 15 min | How long a correction is left alone. Below the time a correction normally takes, the task would chase results still on their way. |
+| Maximum redelivery requests | 8 | After this many asks with nothing arriving, the correction is marked failed. Hitting it usually means the service cannot reach this site. |
+| Give up after | 24 h | For a job the service never finished at all, where there is no result to ask for and so no request is ever spent. |
+
+Being marked failed is not final: the webhook handler matches on `job_id` and
+ignores the current status, so a delivery that shows up later still lands. What
+it buys is visibility — a correction pending forever looks like nothing
+happening, while a failed one carries a reason.
+
+The task needs site cron to be running, like the submission it recovers.
+
 ## Known limitations
 
 **The best-score rule applies to Autocorrected only.** In Supervised mode the
@@ -136,11 +166,6 @@ teacher writes the grade through `mod_assign`'s own form, and the plugin is not
 in that path — so the gradebook follows the last publication rather than the
 best attempt. Overriding a teacher's grade silently would be worse than the
 inconsistency.
-
-**A permanently failed webhook leaves the correction stuck.** The row stays at
-`awaitingcorrection` with no automatic retry. Recovery is operational: query
-`GET /api/v1/correction/{job_id}` on the service, or ask it to redeliver with
-`POST /api/v1/correction/{job_id}/retry-webhook`.
 
 **The HTTP client bypasses Moodle's cURL host blocklist.** `service_client` uses
 `new curl(['ignoresecurity' => true])`, which is needed when the service sits on

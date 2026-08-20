@@ -90,3 +90,14 @@ $string['privacy:metadata:aicorrectionservice:fileurl'] = 'A time-limited URL fr
 $string['privacy:metadata:aicorrectionservice:studentname'] = 'The student name, which the service anonymises before sending the document to the language model.';
 $string['privacy:metadata:aicorrectionservice:studentid'] = 'The student identifier in this site.';
 $string['privacy:metadata:aicorrectionservice:studentemail'] = 'The student email address, when available.';
+
+// Reconciliation.
+$string['task_reconcile'] = 'Recover corrections whose result never arrived';
+$string['reconcilegrace'] = 'Grace period';
+$string['reconcilegrace_desc'] = 'How long to leave a correction alone before asking the service to send its result again. Shorter than the time a correction normally takes and the task will chase results that are simply still on their way.';
+$string['reconcilemaxattempts'] = 'Maximum redelivery requests';
+$string['reconcilemaxattempts_desc'] = 'How many times one correction may be asked for again before it is marked as failed. Reaching this limit usually means the service cannot reach this site at all.';
+$string['reconcilemaxage'] = 'Give up after';
+$string['reconcilemaxage_desc'] = 'How long a correction may stay unfinished on the service before it is marked as failed. This covers a job the service never completed, where there is no result to ask for.';
+$string['error_reconcileexhausted'] = 'The result never arrived after {$a->attempts} requests to send it again. Check that the correction service can reach this site.';
+$string['error_reconcilestale'] = 'The correction service still reported this as unfinished after {$a->hours} hours.';

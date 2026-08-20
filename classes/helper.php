@@ -123,6 +123,47 @@ class helper {
     }
 
     /**
+     * How long to leave a correction alone before chasing it.
+     *
+     * The pipeline takes 30-60 seconds and the webhook arrives after that, so
+     * anything shorter than a few minutes would chase deliveries that are
+     * simply in flight and ask for redeliveries nobody needed.
+     *
+     * @return int seconds
+     */
+    public static function reconcile_grace(): int {
+        $value = (int) get_config(self::COMPONENT, 'reconcilegrace');
+
+        return $value > 0 ? $value : 15 * MINSECS;
+    }
+
+    /**
+     * How many redelivery requests one correction gets before being given up on.
+     *
+     * @return int
+     */
+    public static function reconcile_max_attempts(): int {
+        $value = (int) get_config(self::COMPONENT, 'reconcilemaxattempts');
+
+        return $value > 0 ? $value : 8;
+    }
+
+    /**
+     * How long a correction may sit unfinished before being given up on.
+     *
+     * Distinct from the attempt count: this covers the job the service never
+     * finished at all, where there is no delivery to request and so no attempt
+     * is ever spent.
+     *
+     * @return int seconds
+     */
+    public static function reconcile_max_age(): int {
+        $value = (int) get_config(self::COMPONENT, 'reconcilemaxage');
+
+        return $value > 0 ? $value : DAYSECS;
+    }
+
+    /**
      * The Score that counts for this Assignment, across a Student's Attempts.
      *
      * The VisEd rule is that the best Score among completed Attempts counts,

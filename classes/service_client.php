@@ -176,6 +176,120 @@ class service_client {
      * @param string $message
      * @return bool
      */
+    /**
+     * Whether the service has finished with a job.
+     *
+     * `GET /api/v1/correction/{job_id}` answers with the Celery state, not the
+     * webhook vocabulary: `PENDING`, `STARTED`, `RETRY`, `SUCCESS`, `FAILURE`.
+     * Only `ready` is read here, because that is the single thing the caller
+     * needs to decide whether asking for a redelivery is worth anything.
+     *
+     * The `result` field of that response is deliberately ignored. It carries
+     * the service's *internal* task dict, where the grade still lives inside
+     * `analysis_data` and no `schema_version` is set. Reading it would mean
+     * reimplementing the promotion the service does in
+     * `build_lms_webhook_payload`, and binding this plugin to an internal shape
+     * that the v2 contract exists to hide.
+     *
+     * @param string $jobid
+     * @return bool true when the job has finished, either way
+     * @throws \moodle_exception when the service cannot be asked
+     */
+    public function job_is_ready(string $jobid): bool {
+        global $CFG;
+
+        require_once($CFG->libdir . '/filelib.php');
+
+        $token = $this->get_token();
+
+        $curl = new \curl(['ignoresecurity' => true]);
+        $curl->setHeader(['Authorization: Bearer ' . $token]);
+
+        $response = $curl->get(
+            helper::service_url() . '/api/v1/correction/' . rawurlencode($jobid),
+            [],
+            [
+                'CURLOPT_TIMEOUT' => 30,
+                'CURLOPT_FOLLOWLOCATION' => 0,
+            ]
+        );
+
+        $info = $curl->get_info();
+        $status = (int) ($info['http_code'] ?? 0);
+
+        if ($status !== 200) {
+            throw new \moodle_exception(
+                'error_servicefailed',
+                helper::COMPONENT,
+                '',
+                "GET /api/v1/correction/{$jobid} returned HTTP {$status}"
+            );
+        }
+
+        $decoded = json_decode($response, true);
+
+        if (!is_array($decoded)) {
+            throw new \moodle_exception(
+                'error_servicefailed',
+                helper::COMPONENT,
+                '',
+                "GET /api/v1/correction/{$jobid} did not return an object"
+            );
+        }
+
+        return !empty($decoded['ready']);
+    }
+
+    /**
+     * Ask the service to deliver a finished job's webhook again.
+     *
+     * This is what recovers a lost callback, and it is deliberately the whole
+     * mechanism: the service reformats through `build_lms_webhook_payload` and
+     * re-signs with a current timestamp, so the delivery arrives at
+     * `webhook.php` indistinguishable from the first one and takes the same
+     * verified path. Nothing about the payload is reconstructed here.
+     *
+     * `force=true` is required because the service only allows a plain retry
+     * when it recorded the webhook as failed. A delivery lost in transit — a
+     * timeout, a WAF, a restart — can leave it recorded as sent.
+     *
+     * @param string $jobid
+     * @return void
+     * @throws \moodle_exception when the service refuses
+     */
+    public function request_webhook_redelivery(string $jobid): void {
+        global $CFG;
+
+        require_once($CFG->libdir . '/filelib.php');
+
+        $token = $this->get_token();
+
+        $curl = new \curl(['ignoresecurity' => true]);
+        $curl->setHeader(['Authorization: Bearer ' . $token]);
+
+        $curl->post(
+            helper::service_url() . '/api/v1/correction/' . rawurlencode($jobid)
+                . '/retry-webhook?force=true',
+            '',
+            [
+                'CURLOPT_TIMEOUT' => 30,
+                'CURLOPT_FOLLOWLOCATION' => 0,
+            ]
+        );
+
+        $info = $curl->get_info();
+        $status = (int) ($info['http_code'] ?? 0);
+
+        if ($status < 200 || $status >= 300) {
+            throw new \moodle_exception(
+                'error_servicefailed',
+                helper::COMPONENT,
+                '',
+                "POST retry-webhook for {$jobid} returned HTTP {$status}"
+            );
+        }
+    }
+
     public static function is_permanent_failure(string $message): bool {
         return str_contains($message, 'validation rejected')
             || str_contains($message, 'HTTP 401')

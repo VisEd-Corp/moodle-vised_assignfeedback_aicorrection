@@ -72,3 +72,30 @@ $settings->add(new admin_setting_configduration(
     new lang_string('webhooktolerance_desc', 'assignfeedback_aicorrection'),
     300
 ));
+
+// ── Reconciliation ───────────────────────────────────────────────────────────
+// A correction reaches its grade over a webhook. These bound what happens when
+// that delivery is lost: how long to wait before chasing it, how many times to
+// ask, and when to stop calling it pending and call it failed.
+
+$settings->add(new admin_setting_configduration(
+    'assignfeedback_aicorrection/reconcilegrace',
+    new lang_string('reconcilegrace', 'assignfeedback_aicorrection'),
+    new lang_string('reconcilegrace_desc', 'assignfeedback_aicorrection'),
+    15 * MINSECS
+));
+
+$settings->add(new admin_setting_configtext(
+    'assignfeedback_aicorrection/reconcilemaxattempts',
+    new lang_string('reconcilemaxattempts', 'assignfeedback_aicorrection'),
+    new lang_string('reconcilemaxattempts_desc', 'assignfeedback_aicorrection'),
+    8,
+    PARAM_INT
+));
+
+$settings->add(new admin_setting_configduration(
+    'assignfeedback_aicorrection/reconcilemaxage',
+    new lang_string('reconcilemaxage', 'assignfeedback_aicorrection'),
+    new lang_string('reconcilemaxage_desc', 'assignfeedback_aicorrection'),
+    DAYSECS
+));

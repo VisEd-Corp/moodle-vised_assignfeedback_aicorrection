@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="mod/assign/feedback/aicorrection/db" VERSION="20260806" COMMENT="Tables for assignfeedback_aicorrection."
+<XMLDB PATH="mod/assign/feedback/aicorrection/db" VERSION="20260820" COMMENT="Tables for assignfeedback_aicorrection."
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../../../lib/xmldb/xmldb.xsd"
 >
@@ -16,6 +16,7 @@
         <FIELD NAME="itemscores" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Per-item breakdown as returned by the service, stored as JSON."/>
         <FIELD NAME="schemaversion" TYPE="char" LENGTH="16" NOTNULL="false" SEQUENCE="false" COMMENT="schema_version of the webhook payload that produced this row."/>
         <FIELD NAME="errormessage" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Failure reason when status is failed."/>
+        <FIELD NAME="reconcileattempts" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="How many times the reconcile task asked the service to redeliver this job."/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
       </FIELDS>

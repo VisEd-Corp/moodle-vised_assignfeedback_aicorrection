@@ -34,5 +34,31 @@ defined('MOODLE_INTERNAL') || die();
  * @return bool
  */
 function xmldb_assignfeedback_aicorrection_upgrade($oldversion) {
+    global $DB;
+
+    $dbman = $DB->get_manager();
+
+    if ($oldversion < 2026082001) {
+        // Counts redelivery requests so a job the service can never deliver is
+        // dropped instead of being asked for on every cron run, forever.
+        $table = new xmldb_table('assignfeedback_aicorrection');
+        $field = new xmldb_field(
+            'reconcileattempts',
+            XMLDB_TYPE_INTEGER,
+            '4',
+            null,
+            XMLDB_NOTNULL,
+            null,
+            '0',
+            'schemaversion'
+        );
+
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_plugin_savepoint(true, 2026082001, 'assignfeedback', 'aicorrection');
+    }
+
     return true;
 }
