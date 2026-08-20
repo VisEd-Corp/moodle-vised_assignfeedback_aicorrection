@@ -106,17 +106,6 @@ class submit_correction extends adhoc_task {
         $attemptid = (int) $submission->id;
         $assignmentid = (int) $submission->assignment;
 
-        if (helper::allows_multiple_attempts($assignmentid)) {
-            // Surfaced rather than absorbed: mod_assign sends only the last
-            // attempt to the gradebook, while the VisEd rule is that the best
-            // Score among completed Attempts counts. With multiple attempts
-            // allowed the Course Grade would follow the most recent correction.
-            mtrace(
-                "Warning: assignment {$assignmentid} allows multiple attempts. "
-                . 'The gradebook will reflect the most recent correction, not the best score.'
-            );
-        }
-
         $student = $DB->get_record(
             'user',
             ['id' => $submission->userid],

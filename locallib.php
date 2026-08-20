@@ -203,6 +203,26 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
             );
         }
 
+        // The gradebook carries the best Score among this Student's Attempts,
+        // which need not be this one. Without saying so, the number above reads
+        // as the Assignment's contribution to the Course Grade when it is not.
+        $counting = \assignfeedback_aicorrection\helper::best_grade100(
+            (int) $this->assignment->get_instance()->id,
+            (int) $grade->userid
+        );
+        if ($counting !== null
+                && $correction->grade100 !== null
+                && (int) round($counting) !== (int) round((float) $correction->grade100)) {
+            $out .= html_writer::div(
+                get_string(
+                    'countingscore',
+                    'assignfeedback_aicorrection',
+                    (object) ['score' => (int) round($counting)]
+                ),
+                'alert alert-info'
+            );
+        }
+
         if (!empty($correction->feedbackhtml)) {
             // The service returns HTML it composed itself; clean it rather than
             // trusting it, since it originates outside Moodle.
@@ -240,10 +260,19 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
         if (empty($correction) || $correction->grade100 === null) {
             return '';
         }
+
+        // The best Score across Attempts, not this Attempt's — this text sits
+        // next to the gradebook number, so showing a different figure beside it
+        // would read as a discrepancy.
+        $counting = \assignfeedback_aicorrection\helper::best_grade100(
+            (int) $this->assignment->get_instance()->id,
+            (int) $grade->userid
+        );
+
         return get_string(
             'scoreof',
             'assignfeedback_aicorrection',
-            (object) ['score' => (int) round($correction->grade100)]
+            (object) ['score' => (int) round($counting ?? (float) $correction->grade100)]
         );
     }
 

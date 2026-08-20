@@ -61,6 +61,7 @@ $string['status_failed'] = 'Correction failed';
 // Result display.
 $string['score'] = 'AI score';
 $string['scoreof'] = '{$a->score} / 100';
+$string['countingscore'] = 'Counting toward the grade: {$a->score} / 100 — the best score across all attempts by this student, not this attempt.';
 $string['feedback'] = 'AI feedback';
 $string['itembreakdown'] = 'Item breakdown';
 $string['correctedon'] = 'Corrected on {$a}';

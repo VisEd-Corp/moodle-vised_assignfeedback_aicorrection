@@ -214,7 +214,26 @@ class webhook_handler {
             return;
         }
 
-        $graderecord->grade = round($grade100 / 100 * $maxgrade, 5);
+        // What counts for the Assignment is the best Score among the Student's
+        // Attempts, not this Attempt's own — see `helper::best_grade100`. The
+        // row was already updated with this Attempt's Score before publishing,
+        // so the maximum includes it.
+        //
+        // It is written into the *current* Attempt's grade row because that is
+        // the row mod_assign feeds the gradebook from — `get_user_grades_for_gradebook`
+        // sends the last attempt — so this is where the Course Grade reads it.
+        // A lower later Attempt therefore does not pull the grade down, which
+        // is the whole point of the rule.
+        $counting = helper::best_grade100(
+            (int) $correction->assignment,
+            (int) $graderecord->userid
+        );
+        if ($counting === null) {
+            // No stored Score to compare against; this delivery is all we have.
+            $counting = $grade100;
+        }
+
+        $graderecord->grade = round($counting / 100 * $maxgrade, 5);
 
         // Attributed to no user: this was not a person's judgement, and
         // crediting a teacher would misrepresent who graded.

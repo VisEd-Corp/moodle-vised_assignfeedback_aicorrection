@@ -123,30 +123,39 @@ class helper {
     }
 
     /**
-     * Whether an assignment allows more than one attempt.
+     * The Score that counts for this Assignment, across a Student's Attempts.
      *
-     * Relevant because the VisEd rule is that the best Score among completed
-     * Attempts counts toward the Course Grade, while `mod_assign` sends only
-     * the last attempt to the gradebook — see `get_user_grades_for_gradebook`,
-     * which states this explicitly. With more than one attempt allowed, the
-     * Course Grade would silently follow the most recent correction rather than
-     * the best one, so the mismatch is surfaced rather than absorbed.
+     * The VisEd rule is that the best Score among completed Attempts counts,
+     * and this mirrors how VisEd already implements it: the transcript query in
+     * SysClass (`Certificate::getStudentTranscriptData`) takes
+     * `MAX(mte.user_points)` grouped by `(user_id, test_id)` before Assignment
+     * Weight is applied, so the best Score per Assignment is what reaches the
+     * Course Grade.
+     *
+     * Two details are copied rather than reinvented. `MAX` ignores NULL, which
+     * is what makes "completed Attempts" fall out without a status filter:
+     * `grade100` is NULL until the service returns a Score and stays NULL on
+     * failure, exactly as `user_points` does. And no filter on publication —
+     * SysClass does not consult `grade_published` here either.
      *
      * @param int $assignmentid
-     * @return bool
+     * @param int $userid
+     * @return float|null the best Score, or null when no Attempt has one yet
      */
-    public static function allows_multiple_attempts(int $assignmentid): bool {
+    public static function best_grade100(int $assignmentid, int $userid): ?float {
         global $DB;
 
-        $maxattempts = $DB->get_field(
-            'assign',
-            'maxattempts',
-            ['id' => $assignmentid],
-            IGNORE_MISSING
+        $best = $DB->get_field_sql(
+            "SELECT MAX(c.grade100)
+               FROM {assignfeedback_aicorrection} c
+               JOIN {assign_grades} g ON g.id = c.grade
+              WHERE c.assignment = :assignment
+                AND g.userid = :userid",
+            ['assignment' => $assignmentid, 'userid' => $userid]
         );
 
-        // -1 means unlimited in mod_assign.
-        return $maxattempts === false ? false : ((int) $maxattempts !== 1);
+        // `false` is "no rows", `null` is "rows, all unscored". Neither is a Score.
+        return ($best === false || $best === null) ? null : (float) $best;
     }
 
     /**
