@@ -1,0 +1,26 @@
+{{!
+    Rubric editor used in the assignment settings form.
+
+    @template assignfeedback_aicorrection/rubric_editor
+}}
+<div class="assignfeedback-aicorrection-rubric" data-region="rubric-editor">
+    <p class="text-muted mb-2">
+        {{#str}}rubric_help, assignfeedback_aicorrection, {{maxcriteria}}{{/str}}
+    </p>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <button type="button" class="btn btn-secondary btn-sm" data-action="load-baseline">
+            {{#pix}}i/import, core{{/pix}}
+            {{#str}}loadstandardbaseline, assignfeedback_aicorrection{{/str}}
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" data-action="add-criterion">
+            {{#pix}}t/add, core{{/pix}}
+            {{#str}}addcriterion, assignfeedback_aicorrection{{/str}}
+        </button>
+        <span class="badge bg-secondary ms-auto" data-region="weight-total" aria-live="polite"></span>
+    </div>
+    <div data-region="rubric-errors" class="alert alert-danger d-none" role="alert"></div>
+    <div data-region="rubric-rows" class="vstack gap-3"></div>
+    <noscript>
+        <div class="alert alert-warning mt-2">{{#str}}rubric_jsrequired, assignfeedback_aicorrection{{/str}}</div>
+    </noscript>
+</div>

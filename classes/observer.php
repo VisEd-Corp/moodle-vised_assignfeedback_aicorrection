@@ -84,8 +84,13 @@ class observer {
             return;
         }
 
+        // Freeze the pedagogical configuration at submission time. A teacher
+        // can edit the assignment before cron runs; that must not silently
+        // change what this already-submitted Attempt is evaluated against.
+        $evaluationconfig = evaluation_config::for_assignment((int) $submission->assignment);
+
         manager::queue_adhoc_task(
-            submit_correction::instance($submission->id),
+            submit_correction::instance($submission->id, $evaluationconfig),
             // Deduplicate: if a task for this submission is already queued,
             // do not add a second one.
             true

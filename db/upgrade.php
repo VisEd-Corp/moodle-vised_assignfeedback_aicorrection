@@ -60,5 +60,44 @@ function xmldb_assignfeedback_aicorrection_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026082001, 'assignfeedback', 'aicorrection');
     }
 
+    if ($oldversion < 2026091400) {
+        $table = new xmldb_table('assignfeedback_aicorrection');
+
+        $fields = [
+            new xmldb_field(
+                'promptmode', XMLDB_TYPE_CHAR, '16', null, XMLDB_NOTNULL, null, 'standard', 'itemscores'
+            ),
+            new xmldb_field(
+                'configsnapshot', XMLDB_TYPE_TEXT, null, null, null, null, null, 'promptmode'
+            ),
+            new xmldb_field(
+                'confighash', XMLDB_TYPE_CHAR, '64', null, null, null, null, 'configsnapshot'
+            ),
+            new xmldb_field(
+                'reviewedby', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'reconcileattempts'
+            ),
+            new xmldb_field(
+                'reviewedat', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'reviewedby'
+            ),
+        ];
+
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        $key = new xmldb_key(
+            'reviewedby',
+            XMLDB_KEY_FOREIGN,
+            ['reviewedby'],
+            'user',
+            ['id']
+        );
+        $dbman->add_key($table, $key);
+
+        upgrade_plugin_savepoint(true, 2026091400, 'assignfeedback', 'aicorrection');
+    }
+
     return true;
 }

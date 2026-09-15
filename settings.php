@@ -31,6 +31,36 @@ $settings->add(new admin_setting_configcheckbox(
     0
 ));
 
+$settings->add(new admin_setting_configselect(
+    'assignfeedback_aicorrection/defaultpublicationmode',
+    new lang_string('defaultpublicationmode', 'assignfeedback_aicorrection'),
+    new lang_string('defaultpublicationmode_desc', 'assignfeedback_aicorrection'),
+    'supervised',
+    [
+        'supervised' => new lang_string('mode_supervised', 'assignfeedback_aicorrection'),
+        'autocorrected' => new lang_string('mode_autocorrected', 'assignfeedback_aicorrection'),
+    ]
+));
+
+$settings->add(new admin_setting_configselect(
+    'assignfeedback_aicorrection/defaultpromptmode',
+    new lang_string('defaultpromptmode', 'assignfeedback_aicorrection'),
+    new lang_string('defaultpromptmode_desc', 'assignfeedback_aicorrection'),
+    'standard',
+    [
+        'standard' => new lang_string('promptmode_standard', 'assignfeedback_aicorrection'),
+        'custom' => new lang_string('promptmode_custom', 'assignfeedback_aicorrection'),
+    ]
+));
+
+$settings->add(new admin_setting_configtext(
+    'assignfeedback_aicorrection/defaultinstitution',
+    new lang_string('defaultinstitution', 'assignfeedback_aicorrection'),
+    new lang_string('defaultinstitution_desc', 'assignfeedback_aicorrection'),
+    'vised',
+    PARAM_TEXT
+));
+
 // Kept configurable rather than derived, because the service moves: it runs on
 // a workstation during development and on a server later, and in Docker it is
 // reached by container hostname rather than localhost.

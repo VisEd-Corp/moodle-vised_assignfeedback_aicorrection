@@ -23,6 +23,48 @@
     margin-bottom: 0;
 }
 
+.assignfeedback-aicorrection-card {
+    background: var(--bs-body-bg, #fff);
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-left: 0.3rem solid var(--bs-primary, #0f6cbf);
+    border-radius: 0.5rem;
+    padding: 1rem;
+}
+
+.assignfeedback-aicorrection-card__header {
+    align-items: flex-start;
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+}
+
+.assignfeedback-aicorrection-score {
+    align-items: baseline;
+    background: color-mix(in srgb, var(--bs-primary, #0f6cbf) 10%, transparent);
+    border-radius: 0.5rem;
+    color: var(--bs-primary, #0f6cbf);
+    display: flex;
+    flex-shrink: 0;
+    gap: 0.2rem;
+    padding: 0.45rem 0.7rem;
+}
+
+.assignfeedback-aicorrection-score strong {
+    font-size: 1.4rem;
+    line-height: 1;
+}
+
+.assignfeedback-aicorrection-rubric fieldset {
+    background: var(--bs-body-bg, #fff);
+}
+
+.assignfeedback-aicorrection-rubric [data-region="rubric-rows"]:empty::after {
+    color: var(--bs-secondary-color, #6c757d);
+    content: "—";
+    display: block;
+    padding: 0.5rem;
+}
+
 /* The service may return tables for per-item breakdowns. Without this they
    push the grading table sideways on narrow screens. */
 .assignfeedback_aicorrection_feedback table {

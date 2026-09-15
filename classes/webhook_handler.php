@@ -140,7 +140,15 @@ class webhook_handler {
             $feedback = (string) $analysisdata['analysis'];
         }
 
+        // Standard mode promotes item_scores to the webhook root. Custom mode
+        // currently keeps criteria_results inside analysis_data. Persist both
+        // under one local field so the Moodle UI can render either contract.
         $itemscores = $payload['item_scores'] ?? null;
+        if ($itemscores === null
+                && is_array($analysisdata)
+                && isset($analysisdata['criteria_results'])) {
+            $itemscores = $analysisdata['criteria_results'];
+        }
 
         $DB->update_record('assignfeedback_aicorrection', (object) [
             'id' => $correction->id,
@@ -150,6 +158,8 @@ class webhook_handler {
             'itemscores' => $itemscores === null ? null : json_encode($itemscores),
             'schemaversion' => (string) ($payload['schema_version'] ?? ''),
             'errormessage' => null,
+            'reviewedby' => null,
+            'reviewedat' => null,
             'timemodified' => time(),
         ]);
 

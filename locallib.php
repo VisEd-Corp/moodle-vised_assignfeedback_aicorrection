@@ -60,7 +60,25 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
      * @return void
      */
     public function get_settings(MoodleQuickForm $mform) {
-        $default = $this->get_config('mode') ?: ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED;
+        global $OUTPUT, $PAGE;
+
+        $storedmode = $this->get_config('mode');
+        $sitepublicationmode = (string) get_config(
+            'assignfeedback_aicorrection',
+            'defaultpublicationmode'
+        );
+        $default = $storedmode ?: (
+            $sitepublicationmode === ASSIGNFEEDBACK_AICORRECTION_MODE_AUTO
+                ? ASSIGNFEEDBACK_AICORRECTION_MODE_AUTO
+                : ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED
+        );
+
+        $assignmentid = $this->assignment->has_instance()
+            ? (int) $this->assignment->get_instance()->id
+            : 0;
+        $evaluationconfig = $assignmentid > 0
+            ? \assignfeedback_aicorrection\evaluation_config::for_assignment($assignmentid)
+            : \assignfeedback_aicorrection\evaluation_config::defaults();
 
         $options = [
             ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED =>
@@ -86,6 +104,216 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
             'assignfeedback_aicorrection_enabled',
             'notchecked'
         );
+
+        $mform->addElement(
+            'select',
+            'assignfeedback_aicorrection_promptmode',
+            get_string('promptmode', 'assignfeedback_aicorrection'),
+            [
+                \assignfeedback_aicorrection\evaluation_config::MODE_STANDARD =>
+                    get_string('promptmode_standard', 'assignfeedback_aicorrection'),
+                \assignfeedback_aicorrection\evaluation_config::MODE_CUSTOM =>
+                    get_string('promptmode_custom', 'assignfeedback_aicorrection'),
+            ]
+        );
+        $mform->addHelpButton(
+            'assignfeedback_aicorrection_promptmode',
+            'promptmode',
+            'assignfeedback_aicorrection'
+        );
+        $mform->setDefault(
+            'assignfeedback_aicorrection_promptmode',
+            $evaluationconfig['prompt_mode']
+        );
+        $mform->hideIf(
+            'assignfeedback_aicorrection_promptmode',
+            'assignfeedback_aicorrection_enabled',
+            'notchecked'
+        );
+
+        // Standard-mode configuration. The six fields mirror the canonical
+        // paper sections understood by ai-correction and keep their order.
+        $mform->addElement(
+            'text',
+            'assignfeedback_aicorrection_institution',
+            get_string('institution', 'assignfeedback_aicorrection'),
+            ['maxlength' => 255, 'size' => 40]
+        );
+        $mform->setType('assignfeedback_aicorrection_institution', PARAM_TEXT);
+        $mform->setDefault(
+            'assignfeedback_aicorrection_institution',
+            $evaluationconfig['institution'] ?? 'vised'
+        );
+        $mform->hideIf(
+            'assignfeedback_aicorrection_institution',
+            'assignfeedback_aicorrection_promptmode',
+            'neq',
+            \assignfeedback_aicorrection\evaluation_config::MODE_STANDARD
+        );
+
+        $mform->addElement(
+            'textarea',
+            'assignfeedback_aicorrection_additionalinstructions',
+            get_string('additionalinstructions', 'assignfeedback_aicorrection'),
+            ['rows' => 5, 'maxlength' => 20000, 'class' => 'w-100']
+        );
+        $mform->addHelpButton(
+            'assignfeedback_aicorrection_additionalinstructions',
+            'additionalinstructions',
+            'assignfeedback_aicorrection'
+        );
+        $mform->setType('assignfeedback_aicorrection_additionalinstructions', PARAM_RAW);
+        $mform->setDefault(
+            'assignfeedback_aicorrection_additionalinstructions',
+            $evaluationconfig['additional_instructions'] ?? ''
+        );
+        $mform->hideIf(
+            'assignfeedback_aicorrection_additionalinstructions',
+            'assignfeedback_aicorrection_promptmode',
+            'neq',
+            \assignfeedback_aicorrection\evaluation_config::MODE_STANDARD
+        );
+
+        $pointelements = [];
+        foreach (\assignfeedback_aicorrection\evaluation_config::standard_section_fields()
+                as $field => $canonical) {
+            $name = 'assignfeedback_aicorrection_points_' . $field;
+            $pointelements[] = $mform->createElement(
+                'text',
+                $name,
+                get_string('section_' . $field, 'assignfeedback_aicorrection'),
+                [
+                    'size' => 4,
+                    'maxlength' => 6,
+                    'aria-label' => get_string('section_' . $field, 'assignfeedback_aicorrection'),
+                ]
+            );
+            $mform->setType($name, PARAM_FLOAT);
+            $mform->setDefault($name, $evaluationconfig['item_points'][$canonical] ?? 0);
+        }
+        $mform->addGroup(
+            $pointelements,
+            'assignfeedback_aicorrection_standardpoints',
+            get_string('standardpoints', 'assignfeedback_aicorrection'),
+            [' '],
+            false
+        );
+        $mform->addHelpButton(
+            'assignfeedback_aicorrection_standardpoints',
+            'standardpoints',
+            'assignfeedback_aicorrection'
+        );
+        $mform->hideIf(
+            'assignfeedback_aicorrection_standardpoints',
+            'assignfeedback_aicorrection_promptmode',
+            'neq',
+            \assignfeedback_aicorrection\evaluation_config::MODE_STANDARD
+        );
+
+        // Custom-mode text fields. The rubric itself is an accessible editor
+        // backed by a JSON hidden field, initialized below by the AMD module.
+        $mform->addElement(
+            'text',
+            'assignfeedback_aicorrection_projecttype',
+            get_string('projecttype', 'assignfeedback_aicorrection'),
+            ['maxlength' => 100, 'size' => 50]
+        );
+        $mform->setType('assignfeedback_aicorrection_projecttype', PARAM_TEXT);
+        $mform->setDefault(
+            'assignfeedback_aicorrection_projecttype',
+            $evaluationconfig['project_type'] ?? ''
+        );
+        $mform->hideIf(
+            'assignfeedback_aicorrection_projecttype',
+            'assignfeedback_aicorrection_promptmode',
+            'neq',
+            \assignfeedback_aicorrection\evaluation_config::MODE_CUSTOM
+        );
+
+        $mform->addElement(
+            'textarea',
+            'assignfeedback_aicorrection_evaluationobjective',
+            get_string('evaluationobjective', 'assignfeedback_aicorrection'),
+            ['rows' => 4, 'maxlength' => 5000, 'class' => 'w-100']
+        );
+        $mform->setType('assignfeedback_aicorrection_evaluationobjective', PARAM_RAW);
+        $mform->setDefault(
+            'assignfeedback_aicorrection_evaluationobjective',
+            $evaluationconfig['evaluation_objective'] ?? ''
+        );
+        $mform->hideIf(
+            'assignfeedback_aicorrection_evaluationobjective',
+            'assignfeedback_aicorrection_promptmode',
+            'neq',
+            \assignfeedback_aicorrection\evaluation_config::MODE_CUSTOM
+        );
+
+        $mform->addElement(
+            'textarea',
+            'assignfeedback_aicorrection_correctioninstructions',
+            get_string('correctioninstructions', 'assignfeedback_aicorrection'),
+            ['rows' => 5, 'maxlength' => 20000, 'class' => 'w-100']
+        );
+        $mform->setType('assignfeedback_aicorrection_correctioninstructions', PARAM_RAW);
+        $mform->setDefault(
+            'assignfeedback_aicorrection_correctioninstructions',
+            $evaluationconfig['correction_instructions'] ?? ''
+        );
+        $mform->hideIf(
+            'assignfeedback_aicorrection_correctioninstructions',
+            'assignfeedback_aicorrection_promptmode',
+            'neq',
+            \assignfeedback_aicorrection\evaluation_config::MODE_CUSTOM
+        );
+
+        $rubricjson = json_encode(
+            $evaluationconfig['rubric'] ?? [],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+        $mform->addElement(
+            'hidden',
+            'assignfeedback_aicorrection_rubricjson',
+            $rubricjson ?: '[]'
+        );
+        $mform->setType('assignfeedback_aicorrection_rubricjson', PARAM_RAW);
+
+        $rubriceditor = $OUTPUT->render_from_template(
+            'assignfeedback_aicorrection/rubric_editor',
+            ['maxcriteria' => \assignfeedback_aicorrection\evaluation_config::MAX_CRITERIA]
+        );
+        $mform->addElement(
+            'static',
+            'assignfeedback_aicorrection_rubriceditor',
+            get_string('rubric', 'assignfeedback_aicorrection'),
+            $rubriceditor
+        );
+        $mform->hideIf(
+            'assignfeedback_aicorrection_rubriceditor',
+            'assignfeedback_aicorrection_promptmode',
+            'neq',
+            \assignfeedback_aicorrection\evaluation_config::MODE_CUSTOM
+        );
+
+        $PAGE->requires->js_call_amd('assignfeedback_aicorrection/configuration', 'init', [[
+            'maxCriteria' => \assignfeedback_aicorrection\evaluation_config::MAX_CRITERIA,
+            'labels' => [
+                'criterion' => get_string('criterion', 'assignfeedback_aicorrection'),
+                'criterionid' => get_string('criterionid', 'assignfeedback_aicorrection'),
+                'criterionname' => get_string('criterionname', 'assignfeedback_aicorrection'),
+                'criteriondescription' => get_string('criteriondescription', 'assignfeedback_aicorrection'),
+                'criterionweight' => get_string('criterionweight', 'assignfeedback_aicorrection'),
+                'removecriterion' => get_string('removecriterion', 'assignfeedback_aicorrection'),
+                'moveup' => get_string('moveup', 'assignfeedback_aicorrection'),
+                'movedown' => get_string('movedown', 'assignfeedback_aicorrection'),
+                'maxcriteria' => get_string(
+                    'error_rubrictoomany',
+                    'assignfeedback_aicorrection',
+                    \assignfeedback_aicorrection\evaluation_config::MAX_CRITERIA
+                ),
+                'weighttotal' => get_string('weighttotal', 'assignfeedback_aicorrection'),
+                'confirmbaseline' => get_string('confirmbaseline', 'assignfeedback_aicorrection'),
+            ],
+        ]]);
     }
 
     /**
@@ -98,6 +326,28 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
         if (isset($data->assignfeedback_aicorrection_mode)) {
             $this->set_config('mode', $data->assignfeedback_aicorrection_mode);
         }
+
+        $config = \assignfeedback_aicorrection\evaluation_config::from_form($data);
+        $errors = \assignfeedback_aicorrection\evaluation_config::validate($config);
+        if (!empty($errors)) {
+            $this->set_error(implode(' ', $errors));
+            return false;
+        }
+
+        $this->set_config('promptmode', $config['prompt_mode']);
+        $this->set_config('additionalinstructions', $config['additional_instructions'] ?? '');
+        $this->set_config('institution', $config['institution'] ?? 'vised');
+        $this->set_config('itempoints', json_encode($config['item_points'] ?? []));
+        $this->set_config('projecttype', $config['project_type'] ?? '');
+        $this->set_config('evaluationobjective', $config['evaluation_objective'] ?? '');
+        $this->set_config('correctioninstructions', $config['correction_instructions'] ?? '');
+        $this->set_config(
+            'rubricjson',
+            json_encode(
+                $config['rubric'] ?? [],
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            )
+        );
         return true;
     }
 
@@ -143,8 +393,21 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
             return '';
         }
 
-        // Only offer the full view once there is feedback to read.
-        $showviewlink = !empty($correction->feedbackhtml);
+        $isteacher = has_capability('mod/assign:grade', $this->assignment->get_context());
+
+        // A supervised result is private until a teacher explicitly publishes
+        // it. Teachers still get the status and full review surface.
+        if (!$isteacher
+                && $correction->status === 'completed'
+                && $this->publication_mode() === ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED) {
+            $showviewlink = false;
+            return html_writer::span(
+                get_string('status_awaitingreview', 'assignfeedback_aicorrection'),
+                'badge bg-warning text-dark'
+            );
+        }
+
+        $showviewlink = $isteacher || !empty($correction->feedbackhtml);
 
         if ($correction->status === 'failed') {
             return html_writer::span(
@@ -182,68 +445,172 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
             return get_string('nofeedbackyet', 'assignfeedback_aicorrection');
         }
 
-        if ($correction->status === 'failed') {
+        $isteacher = has_capability('mod/assign:grade', $this->assignment->get_context());
+        if (!$isteacher
+                && $correction->status === 'completed'
+                && $this->publication_mode() === ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED) {
             return html_writer::div(
-                format_text($correction->errormessage ?? '', FORMAT_PLAIN),
-                'alert alert-danger'
-            );
-        }
-
-        $out = '';
-
-        if ($correction->grade100 !== null) {
-            $out .= html_writer::tag(
-                'p',
-                html_writer::tag('strong', get_string('score', 'assignfeedback_aicorrection') . ': ') .
-                get_string(
-                    'scoreof',
-                    'assignfeedback_aicorrection',
-                    (object) ['score' => (int) round($correction->grade100)]
-                )
-            );
-        }
-
-        // The gradebook carries the best Score among this Student's Attempts,
-        // which need not be this one. Without saying so, the number above reads
-        // as the Assignment's contribution to the Course Grade when it is not.
-        $counting = \assignfeedback_aicorrection\helper::best_grade100(
-            (int) $this->assignment->get_instance()->id,
-            (int) $grade->userid
-        );
-        if ($counting !== null
-                && $correction->grade100 !== null
-                && (int) round($counting) !== (int) round((float) $correction->grade100)) {
-            $out .= html_writer::div(
-                get_string(
-                    'countingscore',
-                    'assignfeedback_aicorrection',
-                    (object) ['score' => (int) round($counting)]
-                ),
+                get_string('awaitingreviewstudent', 'assignfeedback_aicorrection'),
                 'alert alert-info'
             );
         }
 
-        if (!empty($correction->feedbackhtml)) {
-            // The service returns HTML it composed itself; clean it rather than
-            // trusting it, since it originates outside Moodle.
-            $out .= html_writer::div(
-                format_text($correction->feedbackhtml, FORMAT_HTML, ['noclean' => false]),
-                'assignfeedback_aicorrection_feedback'
+        $counting = \assignfeedback_aicorrection\helper::best_grade100(
+            (int) $this->assignment->get_instance()->id,
+            (int) $grade->userid
+        );
+
+        return $this->render_correction($correction, $counting, $isteacher);
+    }
+
+    /**
+     * Add an AI review panel to Moodle's standard grading form.
+     *
+     * @param stdClass|null $grade
+     * @param MoodleQuickForm $mform
+     * @param stdClass $data
+     * @param int $userid
+     * @return bool
+     */
+    public function get_form_elements_for_user($grade, MoodleQuickForm $mform, stdClass $data, $userid) {
+        if (empty($grade)) {
+            return false;
+        }
+
+        $correction = $this->get_correction($grade->id);
+        if (empty($correction)) {
+            return false;
+        }
+
+        $counting = \assignfeedback_aicorrection\helper::best_grade100(
+            (int) $this->assignment->get_instance()->id,
+            (int) $userid
+        );
+
+        $mform->addElement('header', 'assignfeedback_aicorrection_reviewheader', $this->get_name());
+        $mform->setExpanded('assignfeedback_aicorrection_reviewheader', true);
+        $mform->addElement(
+            'static',
+            'assignfeedback_aicorrection_review',
+            '',
+            $this->render_correction($correction, $counting, true)
+        );
+
+        if ($correction->status === 'completed'
+                && $this->publication_mode() === ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED) {
+            $mform->addElement(
+                'advcheckbox',
+                'assignfeedback_aicorrection_publishreviewed',
+                get_string('publishreviewed', 'assignfeedback_aicorrection'),
+                get_string('publishreviewed_desc', 'assignfeedback_aicorrection')
+            );
+            $mform->addElement(
+                'advcheckbox',
+                'assignfeedback_aicorrection_useaiscore',
+                get_string('useaiscore', 'assignfeedback_aicorrection')
+            );
+            $mform->setDefault('assignfeedback_aicorrection_useaiscore', 1);
+            $mform->hideIf(
+                'assignfeedback_aicorrection_useaiscore',
+                'assignfeedback_aicorrection_publishreviewed',
+                'notchecked'
             );
         }
 
-        // Disclosure is not optional: the student is entitled to know the
-        // assessment was machine-produced, and whether a human reviewed it.
-        $mode = $this->get_config('mode') ?: ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED;
-        $disclosure = $mode === ASSIGNFEEDBACK_AICORRECTION_MODE_AUTO
-            ? 'aidisclosure'
-            : 'aidisclosuresupervised';
-        $out .= html_writer::div(
-            get_string($disclosure, 'assignfeedback_aicorrection'),
-            'text-muted small mt-2'
-        );
+        if (in_array($correction->status, ['completed', 'published', 'failed'], true)) {
+            $mform->addElement(
+                'advcheckbox',
+                'assignfeedback_aicorrection_recorrect',
+                get_string('requestrecorrection', 'assignfeedback_aicorrection'),
+                get_string('requestrecorrection_desc', 'assignfeedback_aicorrection')
+            );
+        }
 
-        return $out;
+        return true;
+    }
+
+    /**
+     * Whether a teacher requested an AI workflow action.
+     *
+     * @param stdClass $grade
+     * @param stdClass $data
+     * @return bool
+     */
+    public function is_feedback_modified(stdClass $grade, stdClass $data) {
+        return !empty($data->assignfeedback_aicorrection_publishreviewed)
+            || !empty($data->assignfeedback_aicorrection_recorrect);
+    }
+
+    /**
+     * Apply teacher review actions from the standard grading form.
+     *
+     * @param stdClass $grade
+     * @param stdClass $data
+     * @return bool
+     */
+    public function save(stdClass $grade, stdClass $data) {
+        global $DB, $USER;
+
+        $correction = $this->get_correction($grade->id);
+        if (empty($correction)) {
+            return true;
+        }
+
+        if (!empty($data->assignfeedback_aicorrection_publishreviewed)
+                && $correction->grade100 !== null) {
+            if (!empty($data->assignfeedback_aicorrection_useaiscore)) {
+                $maxgrade = (float) $this->assignment->get_instance()->grade;
+                if ($maxgrade > 0) {
+                    // Objects are reference-like in PHP. mod_assign reads this
+                    // same formdata object after plugin saves and publishes it.
+                    $data->mark = round((float) $correction->grade100 / 100 * $maxgrade, 5);
+                }
+            }
+
+            $DB->update_record('assignfeedback_aicorrection', (object) [
+                'id' => $correction->id,
+                'status' => 'published',
+                'reviewedby' => (int) $USER->id,
+                'reviewedat' => time(),
+                'timemodified' => time(),
+            ]);
+        }
+
+        if (!empty($data->assignfeedback_aicorrection_recorrect)) {
+            $submission = $DB->get_record('assign_submission', [
+                'assignment' => $grade->assignment,
+                'userid' => $grade->userid,
+                'attemptnumber' => $grade->attemptnumber,
+            ], '*', IGNORE_MISSING);
+
+            if ($submission) {
+                $config = \assignfeedback_aicorrection\evaluation_config::for_assignment(
+                    (int) $grade->assignment
+                );
+                \core\task\manager::queue_adhoc_task(
+                    \assignfeedback_aicorrection\task\submit_correction::instance(
+                        (int) $submission->id,
+                        $config,
+                        true
+                    ),
+                    true
+                );
+                $DB->update_record('assignfeedback_aicorrection', (object) [
+                    'id' => $correction->id,
+                    'status' => 'queued',
+                    'jobid' => null,
+                    'grade100' => null,
+                    'feedbackhtml' => null,
+                    'itemscores' => null,
+                    'errormessage' => null,
+                    'reviewedby' => null,
+                    'reviewedat' => null,
+                    'timemodified' => time(),
+                ]);
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -277,6 +644,16 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
     }
 
     /**
+     * The short gradebook text is plain text.
+     *
+     * @param stdClass $grade
+     * @return int
+     */
+    public function format_for_gradebook(stdClass $grade) {
+        return FORMAT_PLAIN;
+    }
+
+    /**
      * Remove all data when the assignment is deleted.
      *
      * @return bool
@@ -288,5 +665,113 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
             ['assignment' => $this->assignment->get_instance()->id]
         );
         return true;
+    }
+
+    /**
+     * Effective publication mode for this assignment.
+     *
+     * @return string
+     */
+    private function publication_mode(): string {
+        return $this->get_config('mode') ?: ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED;
+    }
+
+    /**
+     * Render the dedicated correction surface shared by both roles.
+     *
+     * @param stdClass $correction
+     * @param float|null $counting
+     * @param bool $isteacher
+     * @return string
+     */
+    private function render_correction(stdClass $correction, ?float $counting, bool $isteacher): string {
+        global $OUTPUT;
+
+        $statuskey = 'status_' . $correction->status;
+        $status = get_string_manager()->string_exists($statuskey, 'assignfeedback_aicorrection')
+            ? get_string($statuskey, 'assignfeedback_aicorrection')
+            : s($correction->status);
+
+        $statusclasses = [
+            'failed' => 'danger',
+            'published' => 'success',
+            'completed' => 'info',
+            'queued' => 'secondary',
+            'awaitingcorrection' => 'secondary',
+        ];
+
+        $items = [];
+        if (!empty($correction->itemscores)) {
+            $decoded = json_decode($correction->itemscores, true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $item) {
+                    if (!is_array($item)) {
+                        continue;
+                    }
+                    $name = $item['name'] ?? $item['original_item_title']
+                        ?? $item['canonical_item'] ?? $item['criterion_id'] ?? $item['item'] ?? '';
+                    $score = $item['score_points'] ?? $item['score'] ?? $item['score_100'] ?? null;
+                    $maximum = $item['max_points'] ?? $item['max_score'] ?? null;
+                    $items[] = [
+                        'name' => s((string) $name),
+                        'score' => $score === null ? '—' : format_float((float) $score, 2, true),
+                        'maximum' => $maximum === null ? '—' : format_float((float) $maximum, 2, true),
+                        'feedback' => isset($item['feedback'])
+                            ? format_text((string) $item['feedback'], FORMAT_PLAIN)
+                            : '',
+                        'hasfeedback' => !empty($item['feedback']),
+                    ];
+                }
+            }
+        }
+
+        $snapshot = !empty($correction->configsnapshot)
+            ? json_decode($correction->configsnapshot, true)
+            : [];
+        $promptmode = is_array($snapshot) && ($snapshot['prompt_mode'] ?? '') === 'custom'
+            ? get_string('promptmode_custom', 'assignfeedback_aicorrection')
+            : get_string('promptmode_standard', 'assignfeedback_aicorrection');
+
+        $hasdifferentbest = $counting !== null
+            && $correction->grade100 !== null
+            && (int) round($counting) !== (int) round((float) $correction->grade100);
+
+        $disclosure = $this->publication_mode() === ASSIGNFEEDBACK_AICORRECTION_MODE_AUTO
+            ? 'aidisclosure'
+            : 'aidisclosuresupervised';
+
+        return $OUTPUT->render_from_template('assignfeedback_aicorrection/correction', [
+            'status' => $status,
+            'statusclass' => $statusclasses[$correction->status] ?? 'secondary',
+            'haserror' => $correction->status === 'failed',
+            'error' => format_text((string) ($correction->errormessage ?? ''), FORMAT_PLAIN),
+            'hasscore' => $correction->grade100 !== null,
+            'score' => $correction->grade100 === null
+                ? ''
+                : format_float((float) $correction->grade100, 1, true),
+            'hasdifferentbest' => $hasdifferentbest,
+            'countingscore' => $counting === null ? '' : format_float($counting, 1, true),
+            'countingscoremessage' => $counting === null ? '' : get_string(
+                'countingscore',
+                'assignfeedback_aicorrection',
+                (object) ['score' => format_float($counting, 1, true)]
+            ),
+            'hasfeedback' => !empty($correction->feedbackhtml),
+            'feedback' => empty($correction->feedbackhtml)
+                ? ''
+                : format_text($correction->feedbackhtml, FORMAT_HTML, ['noclean' => false]),
+            'hasitems' => !empty($items),
+            'items' => $items,
+            'promptmode' => $promptmode,
+            'isteacher' => $isteacher,
+            'confighash' => !empty($correction->confighash)
+                ? substr((string) $correction->confighash, 0, 12)
+                : '',
+            'hasconfighash' => !empty($correction->confighash),
+            'correctedon' => !empty($correction->timemodified)
+                ? userdate($correction->timemodified)
+                : '',
+            'disclosure' => get_string($disclosure, 'assignfeedback_aicorrection'),
+        ]);
     }
 }

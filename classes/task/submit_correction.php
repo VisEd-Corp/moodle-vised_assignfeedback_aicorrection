@@ -44,11 +44,24 @@ class submit_correction extends adhoc_task {
      * Build a task for a submission.
      *
      * @param int $submissionid
+     * @param array<string, mixed>|null $evaluationconfig configuration snapshot
+     * @param bool $recorrection whether the teacher deliberately requested a new result
      * @return self
      */
-    public static function instance(int $submissionid): self {
+    public static function instance(
+        int $submissionid,
+        ?array $evaluationconfig = null,
+        bool $recorrection = false
+    ): self {
         $task = new self();
-        $task->set_custom_data((object) ['submissionid' => $submissionid]);
+        $customdata = [
+            'submissionid' => $submissionid,
+            'recorrection' => $recorrection,
+        ];
+        if ($evaluationconfig !== null) {
+            $customdata['evaluationconfig'] = $evaluationconfig;
+        }
+        $task->set_custom_data((object) $customdata);
         return $task;
     }
 
@@ -117,7 +130,30 @@ class submit_correction extends adhoc_task {
             return;
         }
 
-        $payload = $this->build_payload($submission, $student, $assignmentid, $attemptid);
+        $evaluationconfig = null;
+        if (isset($data->evaluationconfig)) {
+            // Moodle decodes nested custom data as stdClass objects. A JSON
+            // round trip gives the configuration class the associative arrays
+            // it deliberately accepts at the integration boundary.
+            $evaluationconfig = json_decode(json_encode($data->evaluationconfig), true);
+        }
+        if (!is_array($evaluationconfig)) {
+            $evaluationconfig = \assignfeedback_aicorrection\evaluation_config::for_assignment(
+                $assignmentid
+            );
+        }
+        $evaluationconfig = \assignfeedback_aicorrection\evaluation_config::normalise(
+            $evaluationconfig
+        );
+
+        $payload = $this->build_payload(
+            $submission,
+            $student,
+            $assignmentid,
+            $attemptid,
+            $evaluationconfig,
+            !empty($data->recorrection)
+        );
 
         $client = new service_client();
 
@@ -126,7 +162,7 @@ class submit_correction extends adhoc_task {
         } catch (\moodle_exception $e) {
             $message = $e->debuginfo ?: $e->getMessage();
 
-            $this->record_failure($submission, $message);
+            $this->record_failure($submission, $message, $evaluationconfig);
 
             if (service_client::is_permanent_failure($message)) {
                 // Rethrowing would have Moodle retry a request that cannot
@@ -142,7 +178,7 @@ class submit_correction extends adhoc_task {
         $jobid = (string) ($response['job_id'] ?? '');
         $status = (string) ($response['status'] ?? '');
 
-        $this->record_queued($submission, $jobid, $status);
+        $this->record_queued($submission, $jobid, $status, $evaluationconfig);
 
         mtrace(
             "Submission {$submissionid} sent as job {$jobid}"
@@ -157,13 +193,17 @@ class submit_correction extends adhoc_task {
      * @param \stdClass $student
      * @param int $assignmentid
      * @param int $attemptid
+     * @param array<string, mixed> $evaluationconfig
+     * @param bool $recorrection
      * @return array
      */
     private function build_payload(
         \stdClass $submission,
         \stdClass $student,
         int $assignmentid,
-        int $attemptid
+        int $attemptid,
+        array $evaluationconfig,
+        bool $recorrection
     ): array {
         global $CFG, $DB;
 
@@ -194,7 +234,10 @@ class submit_correction extends adhoc_task {
             'webhook_url' => $CFG->wwwroot
                 . '/mod/assign/feedback/aicorrection/webhook.php',
             'job_type' => 'correction',
-            'evaluation_config' => new \stdClass(),
+            'evaluation_config' => \assignfeedback_aicorrection\evaluation_config::to_payload(
+                $evaluationconfig
+            ),
+            'recorrection' => $recorrection,
         ];
 
         if (!empty($student->email)) {
@@ -221,13 +264,27 @@ class submit_correction extends adhoc_task {
      * @param \stdClass $submission
      * @param string $jobid
      * @param string $status
+     * @param array<string, mixed> $evaluationconfig
      * @return void
      */
-    private function record_queued(\stdClass $submission, string $jobid, string $status): void {
+    private function record_queued(
+        \stdClass $submission,
+        string $jobid,
+        string $status,
+        array $evaluationconfig
+    ): void {
         $this->upsert($submission, [
             'jobid' => $jobid,
             'status' => 'awaitingcorrection',
             'errormessage' => null,
+            'promptmode' => $evaluationconfig['prompt_mode'],
+            'configsnapshot' => json_encode(
+                \assignfeedback_aicorrection\evaluation_config::to_payload($evaluationconfig),
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            ),
+            'confighash' => \assignfeedback_aicorrection\evaluation_config::snapshot_hash(
+                $evaluationconfig
+            ),
         ]);
     }
 
@@ -236,13 +293,29 @@ class submit_correction extends adhoc_task {
      *
      * @param \stdClass $submission
      * @param string $message
+     * @param array<string, mixed>|null $evaluationconfig
      * @return void
      */
-    private function record_failure(\stdClass $submission, string $message): void {
-        $this->upsert($submission, [
+    private function record_failure(
+        \stdClass $submission,
+        string $message,
+        ?array $evaluationconfig = null
+    ): void {
+        $fields = [
             'status' => 'failed',
             'errormessage' => $message,
-        ]);
+        ];
+        if ($evaluationconfig !== null) {
+            $fields['promptmode'] = $evaluationconfig['prompt_mode'];
+            $fields['configsnapshot'] = json_encode(
+                \assignfeedback_aicorrection\evaluation_config::to_payload($evaluationconfig),
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            );
+            $fields['confighash'] = \assignfeedback_aicorrection\evaluation_config::snapshot_hash(
+                $evaluationconfig
+            );
+        }
+        $this->upsert($submission, $fields);
     }
 
     /**
