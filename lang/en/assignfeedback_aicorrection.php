@@ -31,11 +31,67 @@ $string['enabled'] = 'AI correction';
 $string['enabled_help'] = 'If enabled, submissions to this assignment are sent to the AI correction service for grading and written feedback. Only written document submissions (Paper) are supported — objective tests are not.';
 $string['default'] = 'Enabled by default';
 $string['default_help'] = 'If set, this feedback method will be enabled by default for all new assignments.';
+$string['submissionrequirements'] = 'Submission requirements';
+$string['submissionrequirements_desc'] = 'AI correction processes one PDF file of up to 10 MB. The site, course and assignment upload limits must also allow 10 MB.';
 
 $string['mode'] = 'Publication mode';
 $string['mode_help'] = 'Autocorrected publishes the AI score and feedback without human review. Supervised holds the result for a teacher to review, and optionally edit, before it is published to the student.';
 $string['mode_autocorrected'] = 'Autocorrected — publish automatically';
 $string['mode_supervised'] = 'Supervised — hold for teacher review';
+
+// Prompt configuration.
+$string['promptmode'] = 'Correction prompt';
+$string['promptmode_help'] = 'Standard correction uses the institutional paper structure. Custom correction replaces that pedagogical layer with the objective, instructions and weighted rubric defined here. Security, language and output rules remain controlled by the service.';
+$string['promptmode_standard'] = 'Standard correction';
+$string['promptmode_custom'] = 'Custom correction';
+$string['defaultpublicationmode'] = 'Default publication mode';
+$string['defaultpublicationmode_desc'] = 'Initial publication mode for new assignments. Supervised is recommended so a teacher reviews the result before students see it.';
+$string['defaultpromptmode'] = 'Default correction prompt';
+$string['defaultpromptmode_desc'] = 'Initial prompt mode for new assignments.';
+$string['defaultinstitution'] = 'Default institution name';
+$string['defaultinstitution_desc'] = 'Institution named in standard-mode feedback. It can be overridden on each assignment.';
+$string['institution'] = 'Institution name';
+$string['additionalinstructions'] = 'Additional instructions';
+$string['additionalinstructions_help'] = 'Complements the standard institutional rules. It cannot replace security rules, the score scale, output format or language rules.';
+$string['standardpoints'] = 'Standard section points';
+$string['standardpoints_help'] = 'Points assigned to each canonical paper section. Zero-point sections are evaluated qualitatively. The total must be exactly 100.';
+$string['section_title'] = 'Title';
+$string['section_abstract'] = 'Abstract';
+$string['section_introduction'] = 'Introduction';
+$string['section_development'] = 'Development and analysis';
+$string['section_conclusion'] = 'Conclusion';
+$string['section_references'] = 'References';
+$string['projecttype'] = 'Project type';
+$string['evaluationobjective'] = 'Evaluation objective';
+$string['correctioninstructions'] = 'Correction instructions';
+$string['rubric'] = 'Weighted rubric';
+$string['rubric_help'] = 'Add between 1 and {$a} criteria. Their weights must total exactly 100%. The displayed order is also the order sent to the corrector.';
+$string['rubric_jsrequired'] = 'JavaScript is required to edit the structured rubric.';
+$string['loadstandardbaseline'] = 'Import standard baseline';
+$string['addcriterion'] = 'Add criterion';
+$string['criterion'] = 'Criterion';
+$string['criterionid'] = 'Identifier';
+$string['criterionname'] = 'Name';
+$string['criteriondescription'] = 'Description';
+$string['criterionweight'] = 'Weight (%)';
+$string['removecriterion'] = 'Remove criterion';
+$string['moveup'] = 'Move criterion up';
+$string['movedown'] = 'Move criterion down';
+$string['weighttotal'] = 'Total: {$a}%';
+$string['confirmbaseline'] = 'Importing the baseline replaces the current custom fields and rubric. Continue?';
+$string['configsnapshot'] = 'Configuration snapshot';
+$string['lastupdated'] = 'Last updated';
+
+// Teacher review actions.
+$string['publishreviewed'] = 'Publish this reviewed AI correction';
+$string['publishreviewed_desc'] = 'Saves the grade, makes the AI feedback visible to the student and records who reviewed it. To use a different grade, clear the option above and enter the final grade manually.';
+$string['publishreviewedbutton'] = 'Publish grade and close assessment';
+$string['publishretrybutton'] = 'Save feedback and allow another attempt';
+$string['retryworkflow'] = 'Enable the retry workflow';
+$string['retryworkflow_desc'] = 'Configures this assignment for unlimited attempts granted manually. This lets a teacher save feedback and open a new attempt without closing the activity for the student.';
+$string['useaiscore'] = 'Copy the AI score into Moodle’s grade field';
+$string['requestrecorrection'] = 'Request a new AI correction';
+$string['requestrecorrection_desc'] = 'Queues this submitted attempt again using the assignment’s current prompt configuration. Use after changing the rubric or instructions.';
 
 // Service configuration.
 $string['serviceurl'] = 'Service URL';
@@ -57,6 +113,8 @@ $string['status_awaitingcorrection'] = 'Awaiting correction';
 $string['status_completed'] = 'Corrected';
 $string['status_published'] = 'Grade published';
 $string['status_failed'] = 'Correction failed';
+$string['status_awaitingreview'] = 'Awaiting teacher review';
+$string['status_invalidated'] = 'Previous correction invalidated after submission removal';
 
 // Result display.
 $string['score'] = 'AI score';
@@ -64,14 +122,41 @@ $string['scoreof'] = '{$a->score} / 100';
 $string['countingscore'] = 'Counting toward the grade: {$a->score} / 100 — the best score across all attempts by this student, not this attempt.';
 $string['feedback'] = 'AI feedback';
 $string['itembreakdown'] = 'Item breakdown';
+$string['itemscore'] = 'Score';
+$string['itemmaximum'] = 'Maximum';
+$string['itemfeedback'] = 'Feedback';
 $string['correctedon'] = 'Corrected on {$a}';
 $string['aidisclosure'] = 'This assessment was produced automatically by artificial intelligence.';
 $string['aidisclosuresupervised'] = 'This assessment was produced automatically by artificial intelligence and reviewed by a teacher.';
 $string['nofeedbackyet'] = 'No AI correction available yet.';
+$string['awaitingreviewstudent'] = 'The AI correction is ready and is awaiting teacher review. The score and detailed feedback will appear here after publication.';
+$string['pendingmessage'] = 'The submission was saved and is awaiting AI correction. Please wait and keep this page open to follow its progress; processing continues if you leave.';
+$string['reviewreadymessage'] = 'Correction complete. Review the result, then choose whether to close the assessment or publish feedback and allow another attempt.';
+$string['transientretryqueued'] = 'The AI service was temporarily unavailable. Automatic retry {$a->attempt} of {$a->max} has been scheduled.';
+
+// Assignment configuration validation.
+$string['error_additionalinstructionslong'] = 'Additional instructions must be at most 20,000 characters.';
+$string['error_institutionrequired'] = 'The institution name is required in standard mode.';
+$string['error_standardpointstotal'] = 'Standard section points must total exactly 100; the current total is {$a}.';
+$string['error_projecttyperequired'] = 'Project type is required in custom mode.';
+$string['error_projecttypelong'] = 'Project type must be at most 100 characters.';
+$string['error_objectiverequired'] = 'Evaluation objective is required in custom mode.';
+$string['error_objectivelong'] = 'Evaluation objective must be at most 5,000 characters.';
+$string['error_correctioninstructionslong'] = 'Correction instructions must be at most 20,000 characters.';
+$string['error_rubricrequired'] = 'Custom mode requires at least one rubric criterion.';
+$string['error_rubrictoomany'] = 'The rubric may contain at most {$a} criteria.';
+$string['error_criterionid'] = 'Criterion {$a} needs a unique lowercase identifier using only letters, numbers, hyphens and underscores.';
+$string['error_criterionduplicate'] = 'The rubric identifier “{$a}” is repeated.';
+$string['error_criterionname'] = 'Criterion {$a} needs a name of at most 150 characters.';
+$string['error_criteriondescription'] = 'Criterion {$a} needs a description of at most 2,000 characters.';
+$string['error_criterionweight'] = 'Criterion {$a} needs a weight greater than zero and no greater than 100%.';
+$string['error_rubricweighttotal'] = 'Rubric weights must total exactly 100%; the current total is {$a}%.';
+$string['error_rubrictoolarge'] = 'The rubric is too large. Shorten its criterion descriptions.';
 
 // Errors.
 $string['error_nosubmission'] = 'No file submission found for this attempt.';
 $string['error_notpdf'] = 'The AI correction service only accepts PDF submissions.';
+$string['error_filetoolarge'] = 'The submitted PDF exceeds the AI correction limit of {$a}.';
 $string['error_servicefailed'] = 'The AI correction service returned an error: {$a}';
 $string['error_signature'] = 'Webhook signature verification failed.';
 $string['error_missingconfig'] = 'AI correction is not configured. Set the service URL and credentials in the plugin settings.';
@@ -82,6 +167,8 @@ $string['privacy:metadata:assignfeedback_aicorrection:grade'] = 'The grade the c
 $string['privacy:metadata:assignfeedback_aicorrection:grade100'] = 'The score returned by the service, from 0 to 100.';
 $string['privacy:metadata:assignfeedback_aicorrection:feedbackhtml'] = 'The written feedback returned by the service.';
 $string['privacy:metadata:assignfeedback_aicorrection:itemscores'] = 'The per-item score breakdown returned by the service.';
+$string['privacy:metadata:assignfeedback_aicorrection:reviewedby'] = 'The teacher who published a supervised AI correction.';
+$string['privacy:metadata:assignfeedback_aicorrection:reviewedat'] = 'When a supervised AI correction was published.';
 $string['privacy:metadata:assignfeedback_aicorrection:timecreated'] = 'When the correction was requested.';
 $string['privacy:metadata:assignfeedback_aicorrection:timemodified'] = 'When the correction was last updated.';
 

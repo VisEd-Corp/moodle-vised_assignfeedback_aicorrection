@@ -1,0 +1,85 @@
+{{!
+    AI correction card shared by the student feedback view and teacher review.
+
+    @template assignfeedback_aicorrection/correction
+}}
+<section class="assignfeedback-aicorrection-card" aria-label="{{#str}}pluginname, assignfeedback_aicorrection{{/str}}">
+    <div class="assignfeedback-aicorrection-card__header">
+        <div>
+            <h4 class="mb-1">{{#str}}pluginname, assignfeedback_aicorrection{{/str}}</h4>
+            <span class="badge bg-{{statusclass}}">{{status}}</span>
+        </div>
+        {{#hasscore}}
+            <div class="assignfeedback-aicorrection-score" aria-label="{{#str}}score, assignfeedback_aicorrection{{/str}}">
+                <strong>{{score}}</strong><span>/100</span>
+            </div>
+        {{/hasscore}}
+    </div>
+
+    {{#ispending}}
+        <div class="alert alert-info mt-3 mb-0" role="status">
+            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{pendingmessage}}
+        </div>
+    {{/ispending}}
+
+    {{#isawaitingreview}}
+        <div class="alert alert-warning mt-3 mb-0" role="status">{{reviewreadymessage}}</div>
+    {{/isawaitingreview}}
+
+    {{#haserror}}
+        <div class="alert alert-danger mt-3 mb-0">{{error}}</div>
+    {{/haserror}}
+
+    {{#hasdifferentbest}}
+        <div class="alert alert-info mt-3 mb-0">
+            {{countingscoremessage}}
+        </div>
+    {{/hasdifferentbest}}
+
+    {{#hasfeedback}}
+        <div class="assignfeedback_aicorrection_feedback mt-3">{{{feedback}}}</div>
+    {{/hasfeedback}}
+
+    {{#hasitems}}
+        <details class="mt-3">
+            <summary class="fw-semibold">{{#str}}itembreakdown, assignfeedback_aicorrection{{/str}}</summary>
+            <div class="table-responsive mt-2">
+                <table class="table table-sm table-striped align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">{{#str}}criterionname, assignfeedback_aicorrection{{/str}}</th>
+                            <th scope="col">{{#str}}itemscore, assignfeedback_aicorrection{{/str}}</th>
+                            <th scope="col">{{#str}}itemmaximum, assignfeedback_aicorrection{{/str}}</th>
+                            <th scope="col">{{#str}}itemfeedback, assignfeedback_aicorrection{{/str}}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#items}}
+                            <tr>
+                                <th scope="row">{{{name}}}</th>
+                                <td>{{score}}</td>
+                                <td>{{maximum}}</td>
+                                <td>{{#hasfeedback}}{{{feedback}}}{{/hasfeedback}}{{^hasfeedback}}—{{/hasfeedback}}</td>
+                            </tr>
+                        {{/items}}
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    {{/hasitems}}
+
+    <dl class="row small text-muted mt-3 mb-0">
+        <dt class="col-sm-4">{{#str}}promptmode, assignfeedback_aicorrection{{/str}}</dt>
+        <dd class="col-sm-8">{{promptmode}}</dd>
+        {{#isteacher}}
+            {{#hasconfighash}}
+                <dt class="col-sm-4">{{#str}}configsnapshot, assignfeedback_aicorrection{{/str}}</dt>
+                <dd class="col-sm-8"><code>{{confighash}}</code></dd>
+            {{/hasconfighash}}
+        {{/isteacher}}
+        <dt class="col-sm-4">{{#str}}lastupdated, assignfeedback_aicorrection{{/str}}</dt>
+        <dd class="col-sm-8">{{correctedon}}</dd>
+    </dl>
+
+    <p class="text-muted small border-top pt-2 mt-3 mb-0">{{disclosure}}</p>
+</section>

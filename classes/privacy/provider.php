@@ -50,6 +50,8 @@ class provider implements
                 'grade100' => 'privacy:metadata:assignfeedback_aicorrection:grade100',
                 'feedbackhtml' => 'privacy:metadata:assignfeedback_aicorrection:feedbackhtml',
                 'itemscores' => 'privacy:metadata:assignfeedback_aicorrection:itemscores',
+                'reviewedby' => 'privacy:metadata:assignfeedback_aicorrection:reviewedby',
+                'reviewedat' => 'privacy:metadata:assignfeedback_aicorrection:reviewedat',
                 'timecreated' => 'privacy:metadata:assignfeedback_aicorrection:timecreated',
                 'timemodified' => 'privacy:metadata:assignfeedback_aicorrection:timemodified',
             ],
@@ -107,6 +109,10 @@ class provider implements
                 'feedbackhtml' => $correction->feedbackhtml,
                 'itemscores' => $correction->itemscores,
                 'status' => $correction->status,
+                'reviewedby' => $correction->reviewedby,
+                'reviewedat' => empty($correction->reviewedat)
+                    ? null
+                    : \core_privacy\local\request\transform::datetime($correction->reviewedat),
                 'timecreated' => \core_privacy\local\request\transform::datetime($correction->timecreated),
                 'timemodified' => \core_privacy\local\request\transform::datetime($correction->timemodified),
             ]

@@ -26,12 +26,35 @@ defined('MOODLE_INTERNAL') || die();
 
 $observers = [
     [
-        // Fires both on draft saves and on the definitive submission; the
-        // observer tells them apart via other['submission_editable'].
+        // This event is emitted immediately after the submission file is
+        // stored, before Moodle tries to send the submission-receipt email.
+        // Queueing here keeps AI correction independent from SMTP failures.
+        'eventname' => '\\mod_assign\\event\\submission_created',
+        'callback'  => '\\assignfeedback_aicorrection\\observer::submission_created',
+        'internal'  => false,
+    ],
+    [
+        // A replacement file reuses the same assign_submission row and emits
+        // submission_updated rather than submission_created.
+        'eventname' => '\\mod_assign\\event\\submission_updated',
+        'callback'  => '\\assignfeedback_aicorrection\\observer::submission_updated',
+        'internal'  => false,
+    ],
+    [
+        // Fires both on draft saves and on assessable submissions; the
+        // observer tells them apart using the stored submission status.
         'eventname' => '\mod_assign\event\assessable_submitted',
         'callback'  => '\assignfeedback_aicorrection\observer::assessable_submitted',
         // Not internal: the observer only queues a task, so it must not run
         // inside the submission transaction.
+        'internal'  => false,
+    ],
+    [
+        // Removing a submission does not remove its grade or feedback rows in
+        // mod_assign. Invalidate the old AI result so a replacement file is
+        // never presented as if it had already been corrected.
+        'eventname' => '\\mod_assign\\event\\submission_removed',
+        'callback'  => '\\assignfeedback_aicorrection\\observer::submission_removed',
         'internal'  => false,
     ],
 ];

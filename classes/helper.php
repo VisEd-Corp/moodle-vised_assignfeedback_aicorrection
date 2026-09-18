@@ -34,6 +34,15 @@ class helper {
     /** Plugin component name. */
     public const COMPONENT = 'assignfeedback_aicorrection';
 
+    /** Largest PDF accepted by the correction pipeline: 10 MiB. */
+    public const MAX_PDF_BYTES = 10 * 1024 * 1024;
+
+    /** Publish the AI result directly to Moodle's gradebook. */
+    public const MODE_AUTO = 'autocorrected';
+
+    /** Hold the AI result for a teacher to review. */
+    public const MODE_SUPERVISED = 'supervised';
+
     /**
      * Whether the plugin has the minimum configuration to reach the service.
      *
@@ -119,7 +128,7 @@ class helper {
             IGNORE_MISSING
         );
 
-        return $mode ?: ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED;
+        return $mode ?: self::MODE_SUPERVISED;
     }
 
     /**

@@ -14,9 +14,14 @@
         <FIELD NAME="grade100" TYPE="number" LENGTH="6" NOTNULL="false" SEQUENCE="false" DECIMALS="2" COMMENT="The VisEd Score, 0 to 100, as returned by the service."/>
         <FIELD NAME="feedbackhtml" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Written feedback, HTML, ready for display."/>
         <FIELD NAME="itemscores" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Per-item breakdown as returned by the service, stored as JSON."/>
+        <FIELD NAME="promptmode" TYPE="char" LENGTH="16" NOTNULL="true" DEFAULT="standard" SEQUENCE="false" COMMENT="Prompt mode frozen for this attempt: standard or custom."/>
+        <FIELD NAME="configsnapshot" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Evaluation configuration sent for this attempt, stored as JSON."/>
+        <FIELD NAME="confighash" TYPE="char" LENGTH="64" NOTNULL="false" SEQUENCE="false" COMMENT="SHA-256 of the exact evaluation configuration snapshot."/>
         <FIELD NAME="schemaversion" TYPE="char" LENGTH="16" NOTNULL="false" SEQUENCE="false" COMMENT="schema_version of the webhook payload that produced this row."/>
         <FIELD NAME="errormessage" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Failure reason when status is failed."/>
         <FIELD NAME="reconcileattempts" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="How many times the reconcile task asked the service to redeliver this job."/>
+        <FIELD NAME="reviewedby" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Teacher who explicitly published a supervised correction."/>
+        <FIELD NAME="reviewedat" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="When a supervised correction was explicitly published."/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
       </FIELDS>
@@ -24,6 +29,7 @@
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
         <KEY NAME="assignment" TYPE="foreign" FIELDS="assignment" REFTABLE="assign" REFFIELDS="id"/>
         <KEY NAME="grade" TYPE="foreign" FIELDS="grade" REFTABLE="assign_grades" REFFIELDS="id"/>
+        <KEY NAME="reviewedby" TYPE="foreign" FIELDS="reviewedby" REFTABLE="user" REFFIELDS="id"/>
       </KEYS>
       <INDEXES>
         <INDEX NAME="jobid" UNIQUE="false" FIELDS="jobid" COMMENT="The webhook arrives keyed by job_id, so this is the lookup path."/>
