@@ -32,6 +32,17 @@ namespace assignfeedback_aicorrection;
  */
 final class helper_test extends \advanced_testcase {
 
+    /** The service-facing upload cap remains exactly 10 MiB. */
+    public function test_pdf_limit_is_ten_mebibytes(): void {
+        $this->assertSame(10 * 1024 * 1024, helper::MAX_PDF_BYTES);
+    }
+
+    /** Publication modes are available even when locallib.php is not loaded. */
+    public function test_publication_modes_are_self_contained(): void {
+        $this->assertSame('autocorrected', helper::MODE_AUTO);
+        $this->assertSame('supervised', helper::MODE_SUPERVISED);
+    }
+
     /** @var \stdClass the assignment under test. */
     private $assign;
 

@@ -40,6 +40,9 @@ defined('MOODLE_INTERNAL') || die();
  */
 class submit_correction extends adhoc_task {
 
+    /** Database value used by mod_assign for an assessable submission. */
+    private const STATUS_SUBMITTED = 'submitted';
+
     /**
      * Build a task for a submission.
      *
@@ -103,6 +106,14 @@ class submit_correction extends adhoc_task {
             return;
         }
 
+        // A queued task can outlive the file it was created for. Moodle keeps
+        // the submission row and changes its status when the submission is
+        // removed, so checking existence alone is not enough.
+        if ($submission->status !== self::STATUS_SUBMITTED) {
+            mtrace("Submission {$submissionid} is no longer submitted, skipping.");
+            return;
+        }
+
         $file = helper::get_submission_pdf($submission);
         if (empty($file)) {
             $this->record_failure(
@@ -113,16 +124,30 @@ class submit_correction extends adhoc_task {
             return;
         }
 
+        if ($file->get_filesize() > helper::MAX_PDF_BYTES) {
+            $this->record_failure(
+                $submission,
+                get_string(
+                    'error_filetoolarge',
+                    helper::COMPONENT,
+                    display_size(helper::MAX_PDF_BYTES)
+                )
+            );
+            mtrace("Submission {$submissionid} exceeds the 10 MB PDF limit, skipping.");
+            return;
+        }
+
         // The Attempt is the unit the service is idempotent on. The Moodle
         // submission id is unique per attempt, so it is the natural mapping —
         // and it means a re-queued task cannot produce a second correction.
         $attemptid = (int) $submission->id;
         $assignmentid = (int) $submission->assignment;
 
+        $studentfields = array_merge(['id', 'email'], \core_user\fields::get_name_fields());
         $student = $DB->get_record(
             'user',
             ['id' => $submission->userid],
-            'id, firstname, lastname, email',
+            implode(',', $studentfields),
             IGNORE_MISSING
         );
         if (empty($student)) {

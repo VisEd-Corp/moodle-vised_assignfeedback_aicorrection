@@ -16,6 +16,16 @@
         {{/hasscore}}
     </div>
 
+    {{#ispending}}
+        <div class="alert alert-info mt-3 mb-0" role="status">
+            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{pendingmessage}}
+        </div>
+    {{/ispending}}
+
+    {{#isawaitingreview}}
+        <div class="alert alert-warning mt-3 mb-0" role="status">{{reviewreadymessage}}</div>
+    {{/isawaitingreview}}
+
     {{#haserror}}
         <div class="alert alert-danger mt-3 mb-0">{{error}}</div>
     {{/haserror}}

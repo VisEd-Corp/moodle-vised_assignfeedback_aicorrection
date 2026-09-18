@@ -115,10 +115,15 @@ class webhook_handler {
         $status = (string) ($payload['status'] ?? '');
 
         if ($status === 'failed') {
+            $message = (string) ($payload['error_message'] ?? '');
+            if (self::schedule_transient_retry($correction, $message)) {
+                return 'updated';
+            }
+
             $DB->update_record('assignfeedback_aicorrection', (object) [
                 'id' => $correction->id,
                 'status' => 'failed',
-                'errormessage' => (string) ($payload['error_message'] ?? ''),
+                'errormessage' => $message,
                 'schemaversion' => (string) ($payload['schema_version'] ?? ''),
                 'timemodified' => time(),
             ]);
@@ -167,11 +172,89 @@ class webhook_handler {
         // result waits for a teacher, which is the default.
         if ($grade100 !== null
             && helper::assignment_mode((int) $correction->assignment)
-                === ASSIGNFEEDBACK_AICORRECTION_MODE_AUTO) {
+                === helper::MODE_AUTO) {
             self::publish_grade($correction, (float) $grade100);
         }
 
         return 'updated';
+    }
+
+    /**
+     * Retry temporary model/service failures without teacher intervention.
+     *
+     * @param \stdClass $correction
+     * @param string $message
+     * @return bool whether a retry was scheduled
+     */
+    private static function schedule_transient_retry(\stdClass $correction, string $message): bool {
+        global $DB;
+
+        $transientmarkers = ['503', 'unavailable', 'high demand', 'timeout', 'temporarily'];
+        $normalised = strtolower($message);
+        $istransient = false;
+        foreach ($transientmarkers as $marker) {
+            if (str_contains($normalised, $marker)) {
+                $istransient = true;
+                break;
+            }
+        }
+        if (!$istransient) {
+            return false;
+        }
+
+        $maxattempts = (int) get_config(helper::COMPONENT, 'reconcilemaxattempts');
+        if ($maxattempts <= 0) {
+            $maxattempts = 3;
+        }
+        $attempt = (int) $correction->reconcileattempts + 1;
+        if ($attempt > $maxattempts) {
+            return false;
+        }
+
+        $grade = $DB->get_record('assign_grades', ['id' => $correction->grade], '*', IGNORE_MISSING);
+        if (empty($grade)) {
+            return false;
+        }
+        $submission = $DB->get_record('assign_submission', [
+            'assignment' => $grade->assignment,
+            'userid' => $grade->userid,
+            'attemptnumber' => $grade->attemptnumber,
+            'status' => 'submitted',
+        ], '*', IGNORE_MISSING);
+        if (empty($submission)) {
+            return false;
+        }
+
+        $config = json_decode((string) ($correction->configsnapshot ?? ''), true);
+        if (!is_array($config)) {
+            $config = evaluation_config::for_assignment((int) $correction->assignment);
+        }
+        $config = evaluation_config::normalise($config);
+
+        $task = \assignfeedback_aicorrection\task\submit_correction::instance(
+            (int) $submission->id,
+            $config,
+            true
+        );
+        // Short exponential backoff: 30s, 60s, 120s (bounded by the configured
+        // number of attempts). This absorbs brief provider demand spikes.
+        $task->set_next_run_time(time() + min(300, 30 * (2 ** ($attempt - 1))));
+        \core\task\manager::queue_adhoc_task($task, true);
+
+        $DB->update_record('assignfeedback_aicorrection', (object) [
+            'id' => $correction->id,
+            'jobid' => null,
+            'status' => 'queued',
+            'errormessage' => get_string(
+                'transientretryqueued',
+                helper::COMPONENT,
+                (object) ['attempt' => $attempt, 'max' => $maxattempts]
+            ),
+            'reconcileattempts' => $attempt,
+            'timemodified' => time(),
+        ]);
+
+        return true;
     }
 
     /**

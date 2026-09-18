@@ -32,7 +32,7 @@
 define('NO_MOODLE_COOKIES', true);
 define('NO_DEBUG_DISPLAY', true);
 
-require_once(__DIR__ . '/../../../../config.php');
+require_once(__DIR__ . '/bootstrap.php');
 
 use assignfeedback_aicorrection\webhook_handler;
 

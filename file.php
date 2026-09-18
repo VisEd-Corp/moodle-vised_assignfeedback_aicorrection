@@ -34,7 +34,7 @@
 define('NO_MOODLE_COOKIES', true);
 define('AJAX_SCRIPT', false);
 
-require_once(__DIR__ . '/../../../../config.php');
+require_once(__DIR__ . '/bootstrap.php');
 require_once($CFG->libdir . '/filelib.php');
 
 use assignfeedback_aicorrection\file_token;

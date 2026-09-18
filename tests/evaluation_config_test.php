@@ -30,7 +30,7 @@ final class evaluation_config_test extends \advanced_testcase {
 
         $this->assertSame('standard', $payload['prompt_mode']);
         $this->assertSame('VisEd University', $payload['institution']);
-        $this->assertSame(100, array_sum($payload['item_points']));
+        $this->assertSame(100.0, array_sum($payload['item_points']));
         $this->assertArrayNotHasKey('rubric', $payload);
     }
 

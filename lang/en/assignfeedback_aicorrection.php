@@ -31,6 +31,8 @@ $string['enabled'] = 'AI correction';
 $string['enabled_help'] = 'If enabled, submissions to this assignment are sent to the AI correction service for grading and written feedback. Only written document submissions (Paper) are supported — objective tests are not.';
 $string['default'] = 'Enabled by default';
 $string['default_help'] = 'If set, this feedback method will be enabled by default for all new assignments.';
+$string['submissionrequirements'] = 'Submission requirements';
+$string['submissionrequirements_desc'] = 'AI correction processes one PDF file of up to 10 MB. The site, course and assignment upload limits must also allow 10 MB.';
 
 $string['mode'] = 'Publication mode';
 $string['mode_help'] = 'Autocorrected publishes the AI score and feedback without human review. Supervised holds the result for a teacher to review, and optionally edit, before it is published to the student.';
@@ -82,7 +84,11 @@ $string['lastupdated'] = 'Last updated';
 
 // Teacher review actions.
 $string['publishreviewed'] = 'Publish this reviewed AI correction';
-$string['publishreviewed_desc'] = 'Makes the AI feedback visible to the student and records who reviewed it.';
+$string['publishreviewed_desc'] = 'Saves the grade, makes the AI feedback visible to the student and records who reviewed it. To use a different grade, clear the option above and enter the final grade manually.';
+$string['publishreviewedbutton'] = 'Publish grade and close assessment';
+$string['publishretrybutton'] = 'Save feedback and allow another attempt';
+$string['retryworkflow'] = 'Enable the retry workflow';
+$string['retryworkflow_desc'] = 'Configures this assignment for unlimited attempts granted manually. This lets a teacher save feedback and open a new attempt without closing the activity for the student.';
 $string['useaiscore'] = 'Copy the AI score into Moodle’s grade field';
 $string['requestrecorrection'] = 'Request a new AI correction';
 $string['requestrecorrection_desc'] = 'Queues this submitted attempt again using the assignment’s current prompt configuration. Use after changing the rubric or instructions.';
@@ -108,6 +114,7 @@ $string['status_completed'] = 'Corrected';
 $string['status_published'] = 'Grade published';
 $string['status_failed'] = 'Correction failed';
 $string['status_awaitingreview'] = 'Awaiting teacher review';
+$string['status_invalidated'] = 'Previous correction invalidated after submission removal';
 
 // Result display.
 $string['score'] = 'AI score';
@@ -123,6 +130,9 @@ $string['aidisclosure'] = 'This assessment was produced automatically by artific
 $string['aidisclosuresupervised'] = 'This assessment was produced automatically by artificial intelligence and reviewed by a teacher.';
 $string['nofeedbackyet'] = 'No AI correction available yet.';
 $string['awaitingreviewstudent'] = 'The AI correction is ready and is awaiting teacher review. The score and detailed feedback will appear here after publication.';
+$string['pendingmessage'] = 'The submission was saved and is awaiting AI correction. Please wait and keep this page open to follow its progress; processing continues if you leave.';
+$string['reviewreadymessage'] = 'Correction complete. Review the result, then choose whether to close the assessment or publish feedback and allow another attempt.';
+$string['transientretryqueued'] = 'The AI service was temporarily unavailable. Automatic retry {$a->attempt} of {$a->max} has been scheduled.';
 
 // Assignment configuration validation.
 $string['error_additionalinstructionslong'] = 'Additional instructions must be at most 20,000 characters.';
@@ -146,6 +156,7 @@ $string['error_rubrictoolarge'] = 'The rubric is too large. Shorten its criterio
 // Errors.
 $string['error_nosubmission'] = 'No file submission found for this attempt.';
 $string['error_notpdf'] = 'The AI correction service only accepts PDF submissions.';
+$string['error_filetoolarge'] = 'The submitted PDF exceeds the AI correction limit of {$a}.';
 $string['error_servicefailed'] = 'The AI correction service returned an error: {$a}';
 $string['error_signature'] = 'Webhook signature verification failed.';
 $string['error_missingconfig'] = 'AI correction is not configured. Set the service URL and credentials in the plugin settings.';
