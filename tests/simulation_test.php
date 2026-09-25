@@ -1,0 +1,139 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+
+namespace assignfeedback_aicorrection;
+
+/**
+ * Tests the isolated correction simulation workflow.
+ *
+ * @package   assignfeedback_aicorrection
+ * @copyright 2026 VisEd
+ * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class simulation_test extends \advanced_testcase {
+
+    /** @var \stdClass */
+    private $assignment;
+
+    /** @var \stdClass */
+    private $teacher;
+
+    /** @var int */
+    private $simulationid;
+
+    /** Create an assignment and one pending simulation. */
+    protected function setUp(): void {
+        global $DB;
+
+        parent::setUp();
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $this->teacher = $this->getDataGenerator()->create_and_enrol($course, 'teacher');
+        $this->assignment = $this->getDataGenerator()->create_module('assign', [
+            'course' => $course->id,
+        ]);
+
+        $config = evaluation_config::defaults();
+        $this->simulationid = $DB->insert_record('assignfeedback_aicsim', (object) [
+            'assignment' => $this->assignment->id,
+            'userid' => $this->teacher->id,
+            'jobid' => 'simulation-job-1',
+            'status' => 'awaitingcorrection',
+            'configsnapshot' => json_encode(evaluation_config::to_payload($config)),
+            'confighash' => evaluation_config::snapshot_hash($config),
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+    }
+
+    /** A simulation callback stores preview data without creating a grade. */
+    public function test_completed_simulation_never_creates_student_grade(): void {
+        global $DB;
+
+        $before = $DB->count_records('assign_grades');
+        $result = simulation_manager::handle_webhook([
+            'schema_version' => '2.0',
+            'job_id' => 'simulation-job-1',
+            'job_type' => 'simulation',
+            'simulation_id' => $this->simulationid,
+            'assignment_id' => $this->assignment->id,
+            'status' => 'completed',
+            'grade_100' => 84,
+            'analysis' => '<p>Simulation feedback</p>',
+            'criteria_results' => [
+                ['criterion_id' => 'clarity', 'score' => 8.4, 'max_score' => 10],
+            ],
+            'config_hash' => 'service-config-hash',
+            'runtime_fingerprint' => 'runtime-hash',
+            'approval_hash' => 'approval-hash',
+            'processing_time_seconds' => 12.5,
+        ]);
+
+        $this->assertSame('updated', $result);
+        $this->assertSame($before, $DB->count_records('assign_grades'));
+
+        $stored = $DB->get_record('assignfeedback_aicsim', ['id' => $this->simulationid]);
+        $this->assertSame('completed', $stored->status);
+        $this->assertEquals(84.0, $stored->grade100);
+        $this->assertSame('<p>Simulation feedback</p>', $stored->feedbackhtml);
+        $this->assertSame('runtime-hash', $stored->runtimefingerprint);
+    }
+
+    /** A callback cannot cross assignment or job boundaries. */
+    public function test_simulation_callback_rejects_mismatched_job(): void {
+        global $DB;
+
+        $result = simulation_manager::handle_webhook([
+            'job_id' => 'some-other-job',
+            'job_type' => 'simulation',
+            'simulation_id' => $this->simulationid,
+            'assignment_id' => $this->assignment->id,
+            'status' => 'completed',
+            'grade_100' => 100,
+        ]);
+
+        $this->assertSame('notfound', $result);
+        $this->assertSame('awaitingcorrection', $DB->get_field(
+            'assignfeedback_aicsim',
+            'status',
+            ['id' => $this->simulationid]
+        ));
+    }
+
+    /** A callback without a service job identifier is never accepted. */
+    public function test_simulation_callback_rejects_empty_job(): void {
+        global $DB;
+
+        $result = simulation_manager::handle_webhook([
+            'job_type' => 'simulation',
+            'simulation_id' => $this->simulationid,
+            'assignment_id' => $this->assignment->id,
+            'status' => 'completed',
+            'grade_100' => 100,
+        ]);
+
+        $this->assertSame('notfound', $result);
+        $this->assertSame('awaitingcorrection', $DB->get_field(
+            'assignfeedback_aicsim',
+            'status',
+            ['id' => $this->simulationid]
+        ));
+    }
+
+    /** Simulation download tokens are scoped and tamper evident. */
+    public function test_simulation_file_token_round_trip(): void {
+        $token = simulation_file_token::issue($this->simulationid);
+        $this->assertSame($this->simulationid, simulation_file_token::verify($token));
+        $this->assertNull(simulation_file_token::verify($token . 'tampered'));
+    }
+
+    /** The native scheduled worker is visible with its own translated name. */
+    public function test_native_worker_has_name(): void {
+        $task = new \assignfeedback_aicorrection\task\process_correction_queue();
+        $this->assertSame(
+            get_string('task_processqueue', 'assignfeedback_aicorrection'),
+            $task->get_name()
+        );
+    }
+}

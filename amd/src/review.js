@@ -10,6 +10,7 @@
 
 define([], function() {
     const ACTION = '[name="assignfeedback_aicorrection_reviewaction"]';
+    const RECORRECT = '[name="assignfeedback_aicorrection_recorrect"]';
     const SAVE = '[data-region="grade-actions"] [name="savechanges"]';
 
     const applyLabel = labels => {
@@ -25,25 +26,48 @@ define([], function() {
     return {
         init: labels => {
             const action = document.querySelector(ACTION);
-            if (!action || action.dataset.aiReviewInitialised) {
+            const recorrect = document.querySelector(RECORRECT);
+            const marker = action || recorrect;
+            if (!marker || marker.dataset.aiReviewInitialised) {
                 return;
             }
-            action.dataset.aiReviewInitialised = '1';
-            action.addEventListener('change', () => applyLabel(labels));
+            marker.dataset.aiReviewInitialised = '1';
+            if (action) {
+                action.addEventListener('change', () => applyLabel(labels));
+            }
 
             document.querySelectorAll('[data-ai-review-action]').forEach(button => {
                 button.addEventListener('click', () => {
-                    action.value = button.dataset.aiReviewAction;
-                    action.dispatchEvent(new Event('change', {bubbles: true}));
+                    const requested = button.dataset.aiReviewAction;
+                    if (requested === 'recorrect') {
+                        if (!window.confirm(labels.confirmRecorrection)) {
+                            return;
+                        }
+                        if (recorrect) {
+                            recorrect.value = '1';
+                        }
+                        if (action) {
+                            action.value = '';
+                        }
+                    } else if (action) {
+                        action.value = requested;
+                        action.dispatchEvent(new Event('change', {bubbles: true}));
+                    }
                     const save = document.querySelector(SAVE);
                     if (save) {
+                        if (requested === 'recorrect') {
+                            save.value = labels.recorrectLabel;
+                            save.textContent = labels.recorrectLabel;
+                        }
                         button.disabled = true;
                         save.click();
                     }
                 });
             });
 
-            applyLabel(labels);
+            if (action) {
+                applyLabel(labels);
+            }
         },
     };
 });

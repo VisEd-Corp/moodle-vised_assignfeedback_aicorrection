@@ -127,6 +127,12 @@ class webhook_handler {
                 'schemaversion' => (string) ($payload['schema_version'] ?? ''),
                 'timemodified' => time(),
             ]);
+            activity_logger::record(
+                'webhook_failed',
+                $message === '' ? 'The correction service reported a failure.' : $message,
+                self::log_context($correction, $jobid),
+                activity_logger::LEVEL_ERROR
+            );
             return 'updated';
         }
 
@@ -168,12 +174,28 @@ class webhook_handler {
             'timemodified' => time(),
         ]);
 
+        activity_logger::record(
+            'webhook_completed',
+            'The signed correction result was received and stored.',
+            self::log_context($correction, $jobid) + [
+                'details' => [
+                    'schema_version' => (string) ($payload['schema_version'] ?? ''),
+                    'grade_100' => $grade100,
+                ],
+            ]
+        );
+
         // Publishing is only automatic in Autocorrected mode. In Supervised the
         // result waits for a teacher, which is the default.
         if ($grade100 !== null
             && helper::assignment_mode((int) $correction->assignment)
                 === helper::MODE_AUTO) {
             self::publish_grade($correction, (float) $grade100);
+            activity_logger::record(
+                'autocorrection_published',
+                'The AI score was automatically published to the gradebook.',
+                self::log_context($correction, $jobid)
+            );
         }
 
         return 'updated';
@@ -254,7 +276,52 @@ class webhook_handler {
             'timemodified' => time(),
         ]);
 
+        activity_logger::record(
+            'retry_scheduled',
+            'A temporary service failure caused an automatic retry to be scheduled.',
+            self::log_context($correction, (string) $correction->jobid) + [
+                'submissionid' => (int) $submission->id,
+                'details' => [
+                    'retry_attempt' => $attempt,
+                    'maximum_attempts' => $maxattempts,
+                    'delay_seconds' => min(300, 30 * (2 ** ($attempt - 1))),
+                ],
+            ],
+            activity_logger::LEVEL_WARNING
+        );
+
         return true;
+    }
+
+    /**
+     * Resolve identifiers used by operational log entries.
+     *
+     * @param \stdClass $correction
+     * @param string $jobid
+     * @return array<string, mixed>
+     */
+    private static function log_context(\stdClass $correction, string $jobid): array {
+        global $DB;
+
+        $context = [
+            'assignment' => (int) $correction->assignment,
+            'gradeid' => (int) $correction->grade,
+            'jobid' => $jobid,
+        ];
+        $grade = $DB->get_record('assign_grades', ['id' => $correction->grade], '*', IGNORE_MISSING);
+        if ($grade) {
+            $context['userid'] = (int) $grade->userid;
+            $context['attemptnumber'] = (int) $grade->attemptnumber;
+            $submission = $DB->get_record('assign_submission', [
+                'assignment' => $grade->assignment,
+                'userid' => $grade->userid,
+                'attemptnumber' => $grade->attemptnumber,
+            ], 'id', IGNORE_MISSING);
+            if ($submission) {
+                $context['submissionid'] = (int) $submission->id;
+            }
+        }
+        return $context;
     }
 
     /**

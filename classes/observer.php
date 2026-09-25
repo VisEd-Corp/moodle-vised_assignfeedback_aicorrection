@@ -207,6 +207,20 @@ class observer {
                 'dategraded' => time(),
             ]);
         }
+
+        activity_logger::record(
+            'submission_invalidated',
+            'The previous AI result and grade were invalidated after the submission was removed.',
+            [
+                'assignment' => (int) $submission->assignment,
+                'userid' => (int) $submission->userid,
+                'gradeid' => (int) $grade->id,
+                'submissionid' => (int) $submission->id,
+                'attemptnumber' => (int) $submission->attemptnumber,
+                'actorid' => (int) $event->userid,
+            ],
+            activity_logger::LEVEL_WARNING
+        );
     }
 
     /**
@@ -273,6 +287,18 @@ class observer {
         manager::queue_adhoc_task(
             submit_correction::instance((int) $submission->id, $evaluationconfig, $recorrection),
             true
+        );
+
+        activity_logger::record(
+            'submission_queued',
+            'The submission was added to the Moodle AI correction queue.',
+            [
+                'assignment' => (int) $submission->assignment,
+                'userid' => (int) $submission->userid,
+                'submissionid' => (int) $submission->id,
+                'attemptnumber' => (int) $submission->attemptnumber,
+                'details' => ['recorrection' => $recorrection],
+            ]
         );
     }
 

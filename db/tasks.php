@@ -26,6 +26,19 @@ defined('MOODLE_INTERNAL') || die();
 
 $tasks = [
     [
+        'classname' => 'assignfeedback_aicorrection\task\process_correction_queue',
+
+        // Native worker registered with Moodle. Moodle schedules at minute
+        // resolution, so the dedicated CLI worker remains available when a
+        // strict 30-second polling interval is required.
+        'minute' => '*',
+        'hour' => '*',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+        'disabled' => 0,
+    ],
+    [
         'classname' => 'assignfeedback_aicorrection\task\reconcile_corrections',
 
         // Every fifteen minutes. The correction pipeline takes 30-60 seconds,
@@ -35,6 +48,15 @@ $tasks = [
         // webhooks; this interval only paces how often a stuck row is retried.
         'minute' => '*/15',
         'hour' => '*',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+        'disabled' => 0,
+    ],
+    [
+        'classname' => 'assignfeedback_aicorrection\task\cleanup_logs',
+        'minute' => '37',
+        'hour' => '2',
         'day' => '*',
         'month' => '*',
         'dayofweek' => '*',

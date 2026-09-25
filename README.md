@@ -32,9 +32,11 @@ All three must be `True`.
 
 These are what make the plugin work or silently do nothing:
 
-1. **A queue worker must be running.** The preferred option is Moodle's global
-   cron. A submission only *queues* an ad hoc task, so with no worker nothing is
-   ever sent. The plugin also ships a dedicated fallback worker; see below.
+1. **Moodle's global cron must be running.** The plugin registers a native
+   scheduled worker that drains its correction queue every minute, as well as
+   the recovery task for lost results. A submission only *queues* work, so with
+   no site cron nothing is ever sent. A dedicated 30-second worker is also
+   available when lower latency is required; see below.
 2. **Moodle must reach the service** (outbound HTTP).
 3. **The service must reach Moodle** (inbound HTTP), specifically
    `{wwwroot}/mod/assign/feedback/aicorrection/file.php` — where it downloads
@@ -73,17 +75,26 @@ php admin/cli/purge_caches.php
 
 ### Queue worker
 
-The standard and recommended deployment is Moodle's global cron, because every
-Moodle component depends on it:
+Installing or upgrading the plugin automatically registers **Process queued AI
+correction submissions** in Moodle's native scheduled-task list. It runs every
+minute and processes only this plugin's pending correction tasks. The existing
+**Recover corrections whose result never arrived** task continues to run every
+15 minutes. Both are visible at:
+
+*Site administration → Server → Tasks → Scheduled tasks*
+
+The only infrastructure requirement is that Moodle's global cron itself runs,
+because every Moodle component depends on it:
 
 ```bash
 php admin/cli/cron.php --keep-alive=60
 ```
 
-If the environment does not provide a continuously running global cron, the
-plugin includes a dedicated worker that processes only AI correction submission
-tasks. Its default 30-second interval performs two small queue checks per minute
-while idle and does not create overlapping workers:
+Moodle's scheduled-task expressions have one-minute resolution. If corrections
+must start within about 30 seconds, the plugin also includes a dedicated worker
+that processes only AI correction submission tasks. Its default interval
+performs two small queue checks per minute while idle and does not create
+overlapping workers:
 
 ```bash
 php public/mod/assign/feedback/aicorrection/cli/correction_worker.php --interval=30
@@ -110,8 +121,9 @@ long-running service in Docker Compose. The command must run as the same
 operating-system user as Moodle and from the Moodle root.
 
 Installing or upgrading a Moodle plugin cannot create an operating-system
-service by itself. Therefore, installing this plugin provides the worker but
-does not automatically keep it running. The dedicated worker is also not a
+service by itself. Therefore the **native one-minute worker is automatic once
+the site cron is active**, but keeping the optional 30-second CLI worker alive
+still requires the environment's service manager. The dedicated worker is not a
 replacement for Moodle's global cron: reconciliation and tasks belonging to
 Moodle core or other plugins still require `admin/cli/cron.php`.
 
@@ -184,6 +196,45 @@ already queued or running.
 The exact configuration and its hash are stored with the attempt so a teacher
 can audit which instructions produced a result.
 
+### Simulate a correction
+
+For an existing assignment, open its settings and use **AI correction →
+Simulate correction → Open correction simulator**. Save any prompt changes
+before opening the simulator, then upload one sample PDF of up to 10 MB.
+
+The simulator sends the saved Standard or Custom configuration to
+`POST /api/v1/correction/simulate`, displays the preview score, feedback,
+criterion breakdown, configuration hash and runtime identifiers, and refreshes
+while the service is processing it. A simulation has its own signed PDF URL and
+webhook endpoint. It never creates a student attempt, changes a grade, publishes
+feedback, or affects activity completion. The sample should therefore be a
+purpose-made test document without student personal data.
+
+### Assignment logs
+
+For an existing AI-enabled assignment, use **AI correction → Logs → View AI
+correction logs**. The plugin pages expose three related tabs: Configuration,
+Simulate correction and Logs.
+
+The log screen provides status totals, the last native-worker and recovery-task
+heartbeats, and a filterable timeline for submission queueing, worker dispatch,
+service acceptance, signed webhook delivery, retries, teacher review,
+re-correction, simulation and lost-result recovery. Filters include student,
+operation, level, Job ID and period. While work is pending the page refreshes
+every ten seconds. The filtered result can be exported as JSON or CSV; only site
+administrators receive the sanitised technical context in JSON exports.
+
+Teachers with `mod/assign:grade` can read the operational timeline. Technical
+JSON details are restricted to site administrators. Passwords, bearer tokens,
+webhook secrets, cookies, prompt data and token-bearing file or webhook URLs are
+redacted before storage. Logging is non-fatal: a database error while writing a
+diagnostic entry never breaks a submission, webhook or grading action.
+
+Information and warning entries are retained for 30 days by default; errors are
+retained for 90 days. Both values are configurable in the plugin's site
+settings. The daily **Remove expired AI correction operational logs** task
+enforces those windows, and deleting an assignment deletes its timeline.
+
 ### Teacher review and student retries
 
 In Supervised mode, the AI result reaches `completed` but remains private until
@@ -199,6 +250,11 @@ a user with `mod/assign:grade` reviews it:
      submission** for that student.
    - **Publish feedback and allow another attempt** publishes the current
      feedback but leaves the workflow open by creating another Moodle attempt.
+     The student then sees the explicit **Submit a new attempt** button, which
+     opens Moodle's normal submission form.
+   - **Resubmit this attempt for AI correction** discards the stored AI preview
+     for that attempt and queues it again using the assignment's currently
+     saved prompt configuration. This does not create a new student attempt.
 
 The large user name in Moodle's grading screen is the person being evaluated,
 not the signed-in account. Use separate accounts in tests and production:

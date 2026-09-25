@@ -129,3 +129,27 @@ $settings->add(new admin_setting_configduration(
     new lang_string('reconcilemaxage_desc', 'assignfeedback_aicorrection'),
     DAYSECS
 ));
+
+// Operational logs are intentionally bounded. Errors remain longer because
+// they are the records most likely to be needed in a delayed support request.
+$settings->add(new admin_setting_heading(
+    'assignfeedback_aicorrection/logsettings',
+    new lang_string('logsettings', 'assignfeedback_aicorrection'),
+    new lang_string('logsettings_desc', 'assignfeedback_aicorrection')
+));
+
+$settings->add(new admin_setting_configtext(
+    'assignfeedback_aicorrection/logretentiondays',
+    new lang_string('logretentiondays', 'assignfeedback_aicorrection'),
+    new lang_string('logretentiondays_desc', 'assignfeedback_aicorrection'),
+    30,
+    PARAM_INT
+));
+
+$settings->add(new admin_setting_configtext(
+    'assignfeedback_aicorrection/errorlogretentiondays',
+    new lang_string('errorlogretentiondays', 'assignfeedback_aicorrection'),
+    new lang_string('errorlogretentiondays_desc', 'assignfeedback_aicorrection'),
+    90,
+    PARAM_INT
+));

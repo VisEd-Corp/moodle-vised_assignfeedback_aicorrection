@@ -68,6 +68,17 @@
         </details>
     {{/hasitems}}
 
+    {{#canresubmit}}
+        <div class="mt-3">
+            <a class="btn btn-primary" href="{{resubmiturl}}">
+                {{#str}}resubmissionbutton, assignfeedback_aicorrection{{/str}}
+            </a>
+            <p class="form-text text-muted mb-0 mt-1">
+                {{#str}}resubmissionbutton_desc, assignfeedback_aicorrection{{/str}}
+            </p>
+        </div>
+    {{/canresubmit}}
+
     <dl class="row small text-muted mt-3 mb-0">
         <dt class="col-sm-4">{{#str}}promptmode, assignfeedback_aicorrection{{/str}}</dt>
         <dd class="col-sm-8">{{promptmode}}</dd>

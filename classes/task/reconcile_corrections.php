@@ -25,6 +25,7 @@
 namespace assignfeedback_aicorrection\task;
 
 use assignfeedback_aicorrection\helper;
+use assignfeedback_aicorrection\activity_logger;
 use assignfeedback_aicorrection\service_client;
 use core\task\scheduled_task;
 
@@ -115,6 +116,7 @@ class reconcile_corrections extends scheduled_task {
      * @return void
      */
     public function execute(): void {
+        set_config('lastreconcilerun', time(), helper::COMPONENT);
         if (!helper::is_configured()) {
             mtrace('Service is not configured; nothing to reconcile.');
             return;
@@ -217,6 +219,15 @@ class reconcile_corrections extends scheduled_task {
         // eligibility window and reset the age guard above.
         $this->count_attempt($row);
 
+        activity_logger::record(
+            'redelivery_requested',
+            'The recovery task asked the service to redeliver the signed webhook.',
+            $this->log_context($row) + [
+                'details' => ['request_number' => (int) $row->reconcileattempts + 1],
+            ],
+            activity_logger::LEVEL_WARNING
+        );
+
         mtrace("Job {$row->jobid}: redelivery requested.");
     }
 
@@ -259,5 +270,33 @@ class reconcile_corrections extends scheduled_task {
             'errormessage' => $message,
             'timemodified' => time(),
         ]);
+        activity_logger::record(
+            'recovery_failed',
+            $message,
+            $this->log_context($row),
+            activity_logger::LEVEL_ERROR
+        );
+    }
+
+    /**
+     * Resolve the student and attempt behind a correction row.
+     *
+     * @param \stdClass $row
+     * @return array<string, mixed>
+     */
+    private function log_context(\stdClass $row): array {
+        global $DB;
+
+        $context = [
+            'assignment' => (int) $row->assignment,
+            'gradeid' => (int) $row->grade,
+            'jobid' => (string) $row->jobid,
+        ];
+        $grade = $DB->get_record('assign_grades', ['id' => $row->grade], '*', IGNORE_MISSING);
+        if ($grade) {
+            $context['userid'] = (int) $grade->userid;
+            $context['attemptnumber'] = (int) $grade->attemptnumber;
+        }
+        return $context;
     }
 }

@@ -26,6 +26,7 @@ namespace assignfeedback_aicorrection\task;
 
 use assignfeedback_aicorrection\file_token;
 use assignfeedback_aicorrection\helper;
+use assignfeedback_aicorrection\activity_logger;
 use assignfeedback_aicorrection\service_client;
 use core\task\adhoc_task;
 
@@ -113,6 +114,18 @@ class submit_correction extends adhoc_task {
             mtrace("Submission {$submissionid} is no longer submitted, skipping.");
             return;
         }
+
+        activity_logger::record(
+            'worker_started',
+            'The worker started processing the queued submission.',
+            [
+                'assignment' => (int) $submission->assignment,
+                'userid' => (int) $submission->userid,
+                'submissionid' => (int) $submission->id,
+                'attemptnumber' => (int) $submission->attemptnumber,
+                'details' => ['recorrection' => !empty($data->recorrection)],
+            ]
+        );
 
         $file = helper::get_submission_pdf($submission);
         if (empty($file)) {
@@ -204,6 +217,21 @@ class submit_correction extends adhoc_task {
         $status = (string) ($response['status'] ?? '');
 
         $this->record_queued($submission, $jobid, $status, $evaluationconfig);
+
+        activity_logger::record(
+            'service_accepted',
+            $status === 'duplicate'
+                ? 'The service returned the existing idempotent correction job.'
+                : 'The correction service accepted the submission.',
+            [
+                'assignment' => (int) $submission->assignment,
+                'userid' => (int) $submission->userid,
+                'submissionid' => (int) $submission->id,
+                'attemptnumber' => (int) $submission->attemptnumber,
+                'jobid' => $jobid,
+                'details' => ['service_status' => $status],
+            ]
+        );
 
         mtrace(
             "Submission {$submissionid} sent as job {$jobid}"
@@ -341,6 +369,17 @@ class submit_correction extends adhoc_task {
             );
         }
         $this->upsert($submission, $fields);
+        activity_logger::record(
+            'service_failed',
+            $message,
+            [
+                'assignment' => (int) $submission->assignment,
+                'userid' => (int) $submission->userid,
+                'submissionid' => (int) $submission->id,
+                'attemptnumber' => (int) $submission->attemptnumber,
+            ],
+            activity_logger::LEVEL_ERROR
+        );
     }
 
     /**

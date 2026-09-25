@@ -159,5 +159,91 @@ function xmldb_assignfeedback_aicorrection_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026091702, 'assignfeedback', 'aicorrection');
     }
 
+    if ($oldversion < 2026092500) {
+        $table = new xmldb_table('assignfeedback_aicsim');
+
+        if (!$dbman->table_exists($table)) {
+            $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+            $table->add_field('assignment', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('jobid', XMLDB_TYPE_CHAR, '64');
+            $table->add_field('status', XMLDB_TYPE_CHAR, '32', null, XMLDB_NOTNULL, null, 'queued');
+            $table->add_field('grade100', XMLDB_TYPE_NUMBER, '6, 2');
+            $table->add_field('feedbackhtml', XMLDB_TYPE_TEXT);
+            $table->add_field('itemscores', XMLDB_TYPE_TEXT);
+            $table->add_field('configsnapshot', XMLDB_TYPE_TEXT, null, null, XMLDB_NOTNULL);
+            $table->add_field('confighash', XMLDB_TYPE_CHAR, '64', null, XMLDB_NOTNULL);
+            $table->add_field('serviceconfighash', XMLDB_TYPE_CHAR, '64');
+            $table->add_field('runtimefingerprint', XMLDB_TYPE_CHAR, '64');
+            $table->add_field('approvalhash', XMLDB_TYPE_CHAR, '64');
+            $table->add_field('errormessage', XMLDB_TYPE_TEXT);
+            $table->add_field('processingtime', XMLDB_TYPE_NUMBER, '10, 2');
+            $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+
+            $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+            $table->add_key('assignment', XMLDB_KEY_FOREIGN, ['assignment'], 'assign', ['id']);
+            $table->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+            $table->add_index('jobid', XMLDB_INDEX_NOTUNIQUE, ['jobid']);
+            $table->add_index('assignment-time', XMLDB_INDEX_NOTUNIQUE, ['assignment', 'timecreated']);
+
+            $dbman->create_table($table);
+        }
+
+        // Refreshes scheduled tasks so the native queue worker is registered.
+        upgrade_plugin_savepoint(true, 2026092500, 'assignfeedback', 'aicorrection');
+    }
+
+    if ($oldversion < 2026092501) {
+        $table = new xmldb_table('assignfeedback_ailog');
+
+        if (!$dbman->table_exists($table)) {
+            $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+            $table->add_field('assignment', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('userid', XMLDB_TYPE_INTEGER, '10');
+            $table->add_field('actorid', XMLDB_TYPE_INTEGER, '10');
+            $table->add_field('gradeid', XMLDB_TYPE_INTEGER, '10');
+            $table->add_field('submissionid', XMLDB_TYPE_INTEGER, '10');
+            $table->add_field('simulationid', XMLDB_TYPE_INTEGER, '10');
+            $table->add_field('attemptnumber', XMLDB_TYPE_INTEGER, '10');
+            $table->add_field('jobid', XMLDB_TYPE_CHAR, '64');
+            $table->add_field('level', XMLDB_TYPE_CHAR, '16', null, XMLDB_NOTNULL, null, 'info');
+            $table->add_field('eventtype', XMLDB_TYPE_CHAR, '64', null, XMLDB_NOTNULL);
+            $table->add_field('message', XMLDB_TYPE_TEXT, null, null, XMLDB_NOTNULL);
+            $table->add_field('detailsjson', XMLDB_TYPE_TEXT);
+            $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+
+            $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+            $table->add_key('assignment', XMLDB_KEY_FOREIGN, ['assignment'], 'assign', ['id']);
+            $table->add_index('assignment-time', XMLDB_INDEX_NOTUNIQUE, ['assignment', 'timecreated']);
+            $table->add_index('jobid', XMLDB_INDEX_NOTUNIQUE, ['jobid']);
+            $table->add_index('submissionid', XMLDB_INDEX_NOTUNIQUE, ['submissionid']);
+            $table->add_index('level-time', XMLDB_INDEX_NOTUNIQUE, ['level', 'timecreated']);
+
+            $dbman->create_table($table);
+        }
+
+        // Also refreshes scheduled-task definitions for log retention.
+        upgrade_plugin_savepoint(true, 2026092501, 'assignfeedback', 'aicorrection');
+    }
+
+    if ($oldversion < 2026092502) {
+        $table = new xmldb_table('assignfeedback_aicsim');
+
+        if ($dbman->table_exists($table)) {
+            $gradefield = new xmldb_field('grade100', XMLDB_TYPE_NUMBER, '6, 2');
+            if ($dbman->field_exists($table, $gradefield)) {
+                $dbman->change_field_precision($table, $gradefield);
+            }
+
+            $timefield = new xmldb_field('processingtime', XMLDB_TYPE_NUMBER, '10, 2');
+            if ($dbman->field_exists($table, $timefield)) {
+                $dbman->change_field_precision($table, $timefield);
+            }
+        }
+
+        upgrade_plugin_savepoint(true, 2026092502, 'assignfeedback', 'aicorrection');
+    }
+
     return true;
 }

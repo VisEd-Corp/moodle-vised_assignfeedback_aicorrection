@@ -58,6 +58,36 @@ class provider implements
             'privacy:metadata:assignfeedback_aicorrection'
         );
 
+        $collection->add_database_table(
+            'assignfeedback_aicsim',
+            [
+                'userid' => 'privacy:metadata:assignfeedback_aicsim:userid',
+                'feedbackhtml' => 'privacy:metadata:assignfeedback_aicsim:feedbackhtml',
+                'itemscores' => 'privacy:metadata:assignfeedback_aicsim:itemscores',
+                'timecreated' => 'privacy:metadata:assignfeedback_aicsim:timecreated',
+                'timemodified' => 'privacy:metadata:assignfeedback_aicsim:timemodified',
+            ],
+            'privacy:metadata:assignfeedback_aicsim'
+        );
+
+        $collection->add_database_table(
+            'assignfeedback_ailog',
+            [
+                'userid' => 'privacy:metadata:assignfeedback_ailog:userid',
+                'actorid' => 'privacy:metadata:assignfeedback_ailog:actorid',
+                'message' => 'privacy:metadata:assignfeedback_ailog:message',
+                'detailsjson' => 'privacy:metadata:assignfeedback_ailog:detailsjson',
+                'timecreated' => 'privacy:metadata:assignfeedback_ailog:timecreated',
+            ],
+            'privacy:metadata:assignfeedback_ailog'
+        );
+
+        $collection->add_subsystem_link(
+            'core_files',
+            [],
+            'privacy:metadata:assignfeedback_aicsim:samplefile'
+        );
+
         // The submission leaves Moodle, so it has to be declared as an external
         // recipient even though the service anonymises PII before the document
         // reaches the language model.
@@ -127,9 +157,17 @@ class provider implements
      */
     public static function delete_feedback_for_context(\assign $assign) {
         global $DB;
+        $assignmentid = (int) $assign->get_instance()->id;
         $DB->delete_records(
             'assignfeedback_aicorrection',
-            ['assignment' => $assign->get_instance()->id]
+            ['assignment' => $assignmentid]
+        );
+        $DB->delete_records('assignfeedback_aicsim', ['assignment' => $assignmentid]);
+        $DB->delete_records('assignfeedback_ailog', ['assignment' => $assignmentid]);
+        get_file_storage()->delete_area_files(
+            $assign->get_context()->id,
+            'assignfeedback_aicorrection',
+            \assignfeedback_aicorrection\simulation_manager::FILEAREA
         );
     }
 
@@ -161,6 +199,12 @@ class provider implements
 
         [$sql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
         $params['assignment'] = $assign->get_instance()->id;
+
+        $DB->delete_records_select(
+            'assignfeedback_ailog',
+            "assignment = :assignment AND userid $sql",
+            $params
+        );
 
         $gradeids = $DB->get_fieldset_select(
             'assign_grades',

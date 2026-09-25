@@ -115,6 +115,13 @@ final class review_workflow_test extends \advanced_testcase {
             'status',
             ['grade' => $this->grade->id]
         ));
+
+        $this->setUser($this->student);
+        $html = $this->plugin->view($this->grade);
+        $this->assertStringNotContainsString(
+            get_string('resubmissionbutton', 'assignfeedback_aicorrection'),
+            $html
+        );
     }
 
     /**
@@ -132,5 +139,33 @@ final class review_workflow_test extends \advanced_testcase {
         $this->assertTrue($flags === false || empty($flags->locked));
         $this->assertSame(1, $data->addattempt);
         $this->assertTrue($this->assign->submissions_open($this->student->id));
+
+        $this->setUser($this->student);
+        $html = $this->plugin->view($this->grade);
+        $this->assertStringContainsString(
+            get_string('resubmissionbutton', 'assignfeedback_aicorrection'),
+            $html
+        );
+    }
+
+    /**
+     * A teacher can explicitly enqueue the same attempt for a new correction.
+     */
+    public function test_teacher_recorrection_button_action_queues_task(): void {
+        global $DB;
+
+        $data = (object) ['assignfeedback_aicorrection_recorrect' => 1];
+        $this->assertTrue($this->plugin->save($this->grade, $data));
+
+        $tasks = \core\task\manager::get_adhoc_tasks(
+            \assignfeedback_aicorrection\task\submit_correction::class
+        );
+        $this->assertCount(1, $tasks);
+        $this->assertTrue((bool) reset($tasks)->get_custom_data()->recorrection);
+        $this->assertSame('queued', $DB->get_field(
+            'assignfeedback_aicorrection',
+            'status',
+            ['grade' => $this->grade->id]
+        ));
     }
 }
