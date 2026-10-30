@@ -47,13 +47,36 @@ final class process_correction_queue extends \core\task\scheduled_task {
      * @return void
      */
     public function execute(): void {
+        global $CFG;
+
         set_config('lastworkerrun', time(), 'assignfeedback_aicorrection');
+        $newlyqueued = \assignfeedback_aicorrection\observer::enqueue_missing_submissions(self::BATCH_SIZE);
+        if ($newlyqueued > 0) {
+            mtrace("Enqueued {$newlyqueued} previously unqueued submission(s) for AI correction.");
+        }
         $count = 0;
         $classname = submit_correction::class;
 
         while ($count < self::BATCH_SIZE
                 && ($task = \core\task\manager::get_next_adhoc_task(time(), true, $classname))) {
-            \core\cron::run_inner_adhoc_task($task);
+            // The scheduled task is already being captured by Moodle's task
+            // logger. run_inner_adhoc_task() normally starts another logger,
+            // which Moodle 5.2 rejects as nested logging. Temporarily disable
+            // the inner logger; its output remains part of this worker's log.
+            $hadlogmode = property_exists($CFG, 'task_logmode');
+            $logmode = $CFG->task_logmode ?? null;
+            $CFG->task_logmode = \core\task\logmanager::MODE_NONE;
+
+            try {
+                \core\cron::run_inner_adhoc_task($task);
+            } finally {
+                if ($hadlogmode) {
+                    $CFG->task_logmode = $logmode;
+                } else {
+                    unset($CFG->task_logmode);
+                }
+            }
+
             unset($task);
             $count++;
         }

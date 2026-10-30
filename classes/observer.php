@@ -448,4 +448,50 @@ class observer {
 
         return !empty($enabled);
     }
+
+    /**
+     * Scan for submitted assignments on AI-correction-enabled activities that
+     * do not yet have a correction record (e.g. submitted before the service was
+     * configured, or stuck in queued without a dispatched job) and enqueue them.
+     *
+     * @param int $limit
+     * @return int Number of newly queued submissions.
+     */
+    public static function enqueue_missing_submissions(int $limit = 20): int {
+        global $DB;
+
+        if (!helper::is_configured()) {
+            return 0;
+        }
+
+        $sql = "SELECT s.*
+                  FROM {assign_submission} s
+                  JOIN {assign_plugin_config} apc
+                    ON apc.assignment = s.assignment
+                   AND apc.plugin = 'aicorrection'
+                   AND apc.subtype = 'assignfeedback'
+                   AND apc.name = 'enabled'
+                  LEFT JOIN {assign_grades} g
+                    ON g.assignment = s.assignment
+                   AND g.userid = s.userid
+                   AND g.attemptnumber = s.attemptnumber
+                  LEFT JOIN {assignfeedback_aicorrection} c
+                    ON c.grade = g.id
+                 WHERE s.status = :status
+                   AND s.userid > 0
+                   AND apc.value = '1'
+                   AND (c.id IS NULL OR (c.status = 'queued' AND c.jobid IS NULL AND c.timemodified < :stalebefore))
+              ORDER BY s.timemodified ASC, s.id ASC";
+
+        $submissions = $DB->get_records_sql($sql, [
+            'status' => self::STATUS_SUBMITTED,
+            'stalebefore' => time() - 300,
+        ], 0, $limit);
+        $queued = 0;
+        foreach ($submissions as $submission) {
+            self::queue_submission($submission);
+            $queued++;
+        }
+        return $queued;
+    }
 }
