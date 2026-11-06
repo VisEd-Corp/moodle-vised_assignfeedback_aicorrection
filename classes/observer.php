@@ -450,9 +450,18 @@ class observer {
     }
 
     /**
-     * Scan for submitted assignments on AI-correction-enabled activities that
-     * do not yet have a correction record (e.g. submitted before the service was
-     * configured, or stuck in queued without a dispatched job) and enqueue them.
+     * Allow SCORM Paper Bridge to enqueue a synthesized submission directly.
+     *
+     * @param \stdClass $submission
+     * @return void
+     */
+    public static function queue_scorm_or_direct_submission(\stdClass $submission): void {
+        self::queue_submission($submission);
+    }
+
+    /**
+     * Scan for submitted assignments on AI-correction-enabled activities (and completed SCORM 1.2 Paper packages)
+     * that do not yet have a correction record and enqueue them.
      *
      * @param int $limit
      * @return int Number of newly queued submissions.
@@ -463,6 +472,8 @@ class observer {
         if (!helper::is_configured()) {
             return 0;
         }
+
+        $queued = scorm_paper_bridge::enqueue_completed_scorm_papers($limit);
 
         $sql = "SELECT s.*
                   FROM {assign_submission} s
@@ -487,7 +498,6 @@ class observer {
             'status' => self::STATUS_SUBMITTED,
             'stalebefore' => time() - 300,
         ], 0, $limit);
-        $queued = 0;
         foreach ($submissions as $submission) {
             self::queue_submission($submission);
             $queued++;

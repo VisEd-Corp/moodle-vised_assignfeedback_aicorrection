@@ -198,6 +198,10 @@ class webhook_handler {
             );
         }
 
+        if ($grade100 !== null) {
+            scorm_paper_bridge::sync_grade_to_scorm($correction, (float) $grade100, $feedback);
+        }
+
         return 'updated';
     }
 

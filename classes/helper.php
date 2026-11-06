@@ -241,6 +241,23 @@ class helper {
             }
         }
 
+        // Also support assignsubmission_onlinetext by synthesizing a PDF on demand.
+        global $DB;
+        if ($DB->get_manager()->table_exists('assignsubmission_onlinetext')) {
+            $ot = $DB->get_record('assignsubmission_onlinetext', ['submission' => $submission->id], '*', IGNORE_MISSING);
+            if ($ot && trim(strip_tags((string) $ot->onlinetext)) !== '') {
+                $pdfbytes = scorm_paper_bridge::build_onlinetext_pdf($submission, (string) $ot->onlinetext);
+                return $fs->create_file_from_string([
+                    'contextid' => $context->id,
+                    'component' => 'assignsubmission_file',
+                    'filearea' => 'submission_files',
+                    'itemid' => (int) $submission->id,
+                    'filepath' => '/',
+                    'filename' => 'onlinetext_submission_' . (int) $submission->id . '.pdf',
+                ], $pdfbytes);
+            }
+        }
+
         return null;
     }
 }

@@ -57,4 +57,16 @@ $observers = [
         'callback'  => '\\assignfeedback_aicorrection\\observer::submission_removed',
         'internal'  => false,
     ],
+    [
+        // SCORM 1.2 Paper completion event (e.g. cmi.core.lesson_status = completed).
+        'eventname' => '\\mod_scorm\\event\\status_submitted',
+        'callback'  => '\\assignfeedback_aicorrection\\scorm_paper_bridge::on_scorm_event',
+        'internal'  => false,
+    ],
+    [
+        // SCORM 1.2 Paper score submission event.
+        'eventname' => '\\mod_scorm\\event\\scoreraw_submitted',
+        'callback'  => '\\assignfeedback_aicorrection\\scorm_paper_bridge::on_scorm_event',
+        'internal'  => false,
+    ],
 ];
