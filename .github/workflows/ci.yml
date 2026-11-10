@@ -1,0 +1,16 @@
+name: PHP syntax and repository structure
+on:
+  push:
+  pull_request:
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+      - name: Lint PHP
+        run: find . -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Verify plugin files
+        run: test -f version.php && test -f README.md && test -f LICENSE.md && test -f pix/monologo.svg
