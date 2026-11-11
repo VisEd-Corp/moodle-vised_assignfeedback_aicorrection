@@ -80,6 +80,23 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
             ? \assignfeedback_aicorrection\evaluation_config::for_assignment($assignmentid)
             : \assignfeedback_aicorrection\evaluation_config::defaults();
 
+        if ($assignmentid > 0) {
+            $mform->addElement(
+                'static',
+                'assignfeedback_aicorrection_tabs',
+                '',
+                \assignfeedback_aicorrection\activity_pages::tabs(
+                    (int) $this->assignment->get_course_module()->id,
+                    'configuration'
+                )
+            );
+            $mform->hideIf(
+                'assignfeedback_aicorrection_tabs',
+                'assignfeedback_aicorrection_enabled',
+                'notchecked'
+            );
+        }
+
         $options = [
             ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED =>
                 get_string('mode_supervised', 'assignfeedback_aicorrection'),
@@ -343,77 +360,6 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
                 'confirmbaseline' => get_string('confirmbaseline', 'assignfeedback_aicorrection'),
             ],
         ]]);
-
-        if ($assignmentid > 0) {
-            $queueurl = new moodle_url(
-                '/mod/assign/feedback/aicorrection/queue.php',
-                ['id' => $this->assignment->get_course_module()->id]
-            );
-            $mform->addElement(
-                'static',
-                'assignfeedback_aicorrection_queue',
-                get_string('activitytab_queue', 'assignfeedback_aicorrection'),
-                html_writer::link(
-                    $queueurl,
-                    get_string('openqueuemonitor', 'assignfeedback_aicorrection'),
-                    ['class' => 'btn btn-primary']
-                ) . html_writer::div(
-                    get_string('openqueuemonitor_desc', 'assignfeedback_aicorrection'),
-                    'form-text text-muted mt-2'
-                )
-            );
-            $mform->hideIf(
-                'assignfeedback_aicorrection_queue',
-                'assignfeedback_aicorrection_enabled',
-                'notchecked'
-            );
-
-            $simulateurl = new moodle_url(
-                '/mod/assign/feedback/aicorrection/simulate.php',
-                ['id' => $this->assignment->get_course_module()->id]
-            );
-            $mform->addElement(
-                'static',
-                'assignfeedback_aicorrection_simulate',
-                get_string('simulatecorrection', 'assignfeedback_aicorrection'),
-                html_writer::link(
-                    $simulateurl,
-                    get_string('opensimulator', 'assignfeedback_aicorrection'),
-                    ['class' => 'btn btn-outline-primary']
-                ) . html_writer::div(
-                    get_string('simulatecorrection_desc', 'assignfeedback_aicorrection'),
-                    'form-text text-muted mt-2'
-                )
-            );
-            $mform->hideIf(
-                'assignfeedback_aicorrection_simulate',
-                'assignfeedback_aicorrection_enabled',
-                'notchecked'
-            );
-
-            $logsurl = new moodle_url(
-                '/mod/assign/feedback/aicorrection/logs.php',
-                ['id' => $this->assignment->get_course_module()->id]
-            );
-            $mform->addElement(
-                'static',
-                'assignfeedback_aicorrection_logs',
-                get_string('activitytab_logs', 'assignfeedback_aicorrection'),
-                html_writer::link(
-                    $logsurl,
-                    get_string('openlogs', 'assignfeedback_aicorrection'),
-                    ['class' => 'btn btn-outline-secondary']
-                ) . html_writer::div(
-                    get_string('openlogs_desc', 'assignfeedback_aicorrection'),
-                    'form-text text-muted mt-2'
-                )
-            );
-            $mform->hideIf(
-                'assignfeedback_aicorrection_logs',
-                'assignfeedback_aicorrection_enabled',
-                'notchecked'
-            );
-        }
     }
 
     /**

@@ -19,7 +19,23 @@ use assignfeedback_aicorrection\activity_pages;
 use assignfeedback_aicorrection\helper;
 use assignfeedback_aicorrection\simulation_manager;
 
-$cmid = required_param('id', PARAM_INT);
+require_login();
+$cmid = optional_param('id', 0, PARAM_INT);
+if ($cmid <= 0) {
+    $cmid = activity_pages::default_accessible_cmid((int) $USER->id);
+}
+if ($cmid <= 0) {
+    $PAGE->set_context(context_system::instance());
+    $PAGE->set_url(new moodle_url('/mod/assign/feedback/aicorrection/simulate.php'));
+    $PAGE->set_pagelayout('standard');
+    $PAGE->set_title(get_string('simulatecorrection', helper::COMPONENT));
+    $PAGE->set_heading(get_string('pluginname', helper::COMPONENT));
+    echo $OUTPUT->header();
+    echo activity_pages::tabs(0, 'simulation');
+    echo $OUTPUT->notification(get_string('noaccessibleassignments', helper::COMPONENT), 'warning', false);
+    echo $OUTPUT->footer();
+    exit;
+}
 $simulationid = optional_param('simulationid', 0, PARAM_INT);
 
 $cm = get_coursemodule_from_id('assign', $cmid, 0, false, MUST_EXIST);
@@ -68,6 +84,7 @@ if ($simulationid > 0) {
 
 echo $OUTPUT->header();
 echo activity_pages::tabs($cmid, 'simulation');
+echo activity_pages::assignment_selector($cmid, '/mod/assign/feedback/aicorrection/simulate.php', false);
 echo $OUTPUT->heading(get_string('simulatecorrection', helper::COMPONENT));
 echo $OUTPUT->notification(get_string('simulationnotice', helper::COMPONENT), 'info', false);
 

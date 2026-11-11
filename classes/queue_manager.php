@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Queue monitoring and batch action manager for AI Corrections.
+ * Queue monitoring, permission scoping, and batch action manager for AI Corrections.
  *
  * @package   assignfeedback_aicorrection
  * @copyright 2026 VisEd
@@ -29,10 +29,105 @@ use assignfeedback_aicorrection\task\submit_correction;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Provides query, status normalization, and batch operations (Send to AI, Publish Grades, Reset)
- * for the AI Correction Queue Status monitor used by Support, Teachers, and Administrators.
+ * Provides teacher/course permission scoping, status normalization, and batch operations
+ * (Send to AI, Publish Grades, Reset) for the AI Correction Queue Status monitor.
  */
 final class queue_manager {
+
+    /**
+     * Whether the given user has global site administration / support access.
+     *
+     * @param int $userid
+     * @return bool
+     */
+    public static function is_global_manager(int $userid): bool {
+        if ($userid <= 0) {
+            return false;
+        }
+        return is_siteadmin($userid)
+            || has_capability('moodle/site:config', \context_system::instance(), $userid);
+    }
+
+    /**
+     * Return all assignments accessible to the given user (where the user has mod/assign:grade
+     * in the assignment's module context, or all assignments if site admin).
+     *
+     * Each returned object is keyed by assignment ID and contains:
+     * - id (assignment id)
+     * - cmid (course module id)
+     * - courseid
+     * - courseshortname
+     * - coursefullname
+     * - name (assignment name)
+     * - aicorrectionenabled (bool)
+     *
+     * @param int $userid
+     * @param bool $onlyaienabled
+     * @return array<int, \stdClass>
+     */
+    public static function get_accessible_assignments(int $userid, bool $onlyaienabled = false): array {
+        global $DB;
+
+        $sql = "SELECT a.id,
+                       a.name,
+                       a.course AS courseid,
+                       c.shortname AS courseshortname,
+                       c.fullname AS coursefullname,
+                       cm.id AS cmid,
+                       COALESCE(apc.value, '0') AS aicorrectionenabled,
+                       (SELECT COUNT(1) FROM {assignfeedback_aicorrection} ac WHERE ac.assignment = a.id) AS correctioncount
+                  FROM {assign} a
+                  JOIN {course} c ON c.id = a.course
+                  JOIN {modules} m ON m.name = 'assign'
+                  JOIN {course_modules} cm ON cm.module = m.id AND cm.instance = a.id
+             LEFT JOIN {assign_plugin_config} apc
+                    ON apc.assignment = a.id
+                   AND apc.plugin = 'aicorrection'
+                   AND apc.subtype = 'assignfeedback'
+                   AND apc.name = 'enabled'
+              ORDER BY c.shortname ASC, a.name ASC, a.id ASC";
+
+        $records = $DB->get_records_sql($sql);
+        $isglobal = self::is_global_manager($userid);
+        $accessible = [];
+
+        foreach ($records as $row) {
+            if ($onlyaienabled && $row->aicorrectionenabled !== '1' && (int) $row->correctioncount === 0) {
+                continue;
+            }
+            $cmctx = \context_module::instance((int) $row->cmid, IGNORE_MISSING);
+            if (!$cmctx) {
+                continue;
+            }
+            if ($isglobal || has_capability('mod/assign:grade', $cmctx, $userid)) {
+                $accessible[(int) $row->id] = $row;
+            }
+        }
+
+        return $accessible;
+    }
+
+    /**
+     * Check whether the given user is allowed to view/manage AI corrections for a specific assignment.
+     *
+     * @param int $assignmentid
+     * @param int $userid
+     * @return bool
+     */
+    public static function can_access_assignment(int $assignmentid, int $userid): bool {
+        if ($assignmentid <= 0 || $userid <= 0) {
+            return false;
+        }
+        if (self::is_global_manager($userid)) {
+            return true;
+        }
+        $cm = get_coursemodule_from_instance('assign', $assignmentid, 0, false, IGNORE_MISSING);
+        if (!$cm) {
+            return false;
+        }
+        $context = \context_module::instance($cm->id, IGNORE_MISSING);
+        return $context && has_capability('mod/assign:grade', $context, $userid);
+    }
 
     /**
      * Map internal database status to the visual queue status category.
@@ -87,25 +182,37 @@ final class queue_manager {
     }
 
     /**
-     * Fetch all assessable submissions and their AI correction records (if any) for an assignment
-     * or across the entire site when $assignmentid === 0.
+     * Fetch assessable submissions and their AI correction records scoped strictly
+     * to the courses/assignments the user is authorized to grade.
      *
-     * @param int $assignmentid 0 for all AI-enabled assignments across the site
+     * @param int $assignmentid 0 for all accessible assignments of $userid
+     * @param int $userid 0 defaults to current $USER->id
      * @return array<int, \stdClass> keyed by submission id
      */
-    public static function fetch_queue_items(int $assignmentid = 0): array {
-        global $DB;
+    public static function fetch_queue_items(int $assignmentid = 0, int $userid = 0): array {
+        global $DB, $USER;
+
+        if ($userid <= 0) {
+            $userid = (int) ($USER->id ?? 0);
+        }
 
         $where = ["s.status = 'submitted'", 's.userid > 0'];
         $params = [];
 
         if ($assignmentid > 0) {
+            if ($userid > 0 && !self::can_access_assignment($assignmentid, $userid)) {
+                return [];
+            }
             $where[] = 's.assignment = :assignmentid';
             $params['assignmentid'] = $assignmentid;
         } else {
-            // Include assignments that either have AI correction enabled or already have AI correction records.
-            $where[] = '(apc.value = :enabledval OR c.id IS NOT NULL)';
-            $params['enabledval'] = '1';
+            $accessible = self::get_accessible_assignments($userid, true);
+            if (empty($accessible)) {
+                return [];
+            }
+            [$insql, $inparams] = $DB->get_in_or_equal(array_keys($accessible), SQL_PARAMS_NAMED, 'asgn');
+            $where[] = "s.assignment {$insql}";
+            $params += $inparams;
         }
 
         $wheresql = implode(' AND ', $where);
@@ -152,11 +259,6 @@ final class queue_manager {
                    AND g.attemptnumber = s.attemptnumber
              LEFT JOIN {assignfeedback_aicorrection} c
                     ON c.grade = g.id
-             LEFT JOIN {assign_plugin_config} apc
-                    ON apc.assignment = a.id
-                   AND apc.plugin = 'aicorrection'
-                   AND apc.subtype = 'assignfeedback'
-                   AND apc.name = 'enabled'
                  WHERE {$wheresql}
               ORDER BY s.timemodified DESC, s.id DESC";
 
@@ -262,6 +364,9 @@ final class queue_manager {
             if (!$submission || $submission->status !== 'submitted') {
                 continue;
             }
+            if (!self::can_access_assignment((int) $submission->assignment, $actorid)) {
+                continue;
+            }
 
             $pair = self::ensure_grade_and_correction($submission);
             $correction = $pair['correction'];
@@ -281,7 +386,7 @@ final class queue_manager {
 
             activity_logger::record(
                 'recorrection_requested',
-                'Support/Admin sent submission to AI from the Queue Monitor.',
+                'Sent submission to AI from the Queue Monitor.',
                 [
                     'assignment' => (int) $submission->assignment,
                     'userid' => (int) $submission->userid,
@@ -317,6 +422,9 @@ final class queue_manager {
             if (!$submission) {
                 continue;
             }
+            if (!self::can_access_assignment((int) $submission->assignment, $actorid)) {
+                continue;
+            }
 
             $pair = self::ensure_grade_and_correction($submission);
             $correction = $pair['correction'];
@@ -345,7 +453,7 @@ final class queue_manager {
 
             activity_logger::record(
                 'recorrection_requested',
-                'Support/Admin reset correction status from the Queue Monitor.',
+                'Reset correction status from the Queue Monitor.',
                 [
                     'assignment' => (int) $submission->assignment,
                     'userid' => (int) $submission->userid,
@@ -382,6 +490,9 @@ final class queue_manager {
             }
             $submission = $DB->get_record('assign_submission', ['id' => $subid], '*', IGNORE_MISSING);
             if (!$submission) {
+                continue;
+            }
+            if (!self::can_access_assignment((int) $submission->assignment, $actorid)) {
                 continue;
             }
 
@@ -437,7 +548,7 @@ final class queue_manager {
 
             activity_logger::record(
                 'review_published',
-                'Support/Admin published AI grade from the Queue Monitor.',
+                'Published AI grade from the Queue Monitor.',
                 [
                     'assignment' => (int) $submission->assignment,
                     'userid' => (int) $submission->userid,

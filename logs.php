@@ -17,7 +17,23 @@ use assignfeedback_aicorrection\activity_logger;
 use assignfeedback_aicorrection\activity_pages;
 use assignfeedback_aicorrection\helper;
 
-$cmid = required_param('id', PARAM_INT);
+require_login();
+$cmid = optional_param('id', 0, PARAM_INT);
+if ($cmid <= 0) {
+    $cmid = activity_pages::default_accessible_cmid((int) $USER->id);
+}
+if ($cmid <= 0) {
+    $PAGE->set_context(context_system::instance());
+    $PAGE->set_url(new moodle_url('/mod/assign/feedback/aicorrection/logs.php'));
+    $PAGE->set_pagelayout('standard');
+    $PAGE->set_title(get_string('activitytab_logs', helper::COMPONENT));
+    $PAGE->set_heading(get_string('pluginname', helper::COMPONENT));
+    echo $OUTPUT->header();
+    echo activity_pages::tabs(0, 'logs');
+    echo $OUTPUT->notification(get_string('noaccessibleassignments', helper::COMPONENT), 'warning', false);
+    echo $OUTPUT->footer();
+    exit;
+}
 $level = optional_param('level', '', PARAM_ALPHA);
 $eventtype = optional_param('eventtype', '', PARAM_ALPHANUMEXT);
 $userid = optional_param('userid', 0, PARAM_INT);
@@ -165,6 +181,7 @@ if ($export !== '') {
 
 echo $OUTPUT->header();
 echo activity_pages::tabs($cmid, 'logs');
+echo activity_pages::assignment_selector($cmid, '/mod/assign/feedback/aicorrection/logs.php', false);
 echo $OUTPUT->heading(get_string('logsheading', helper::COMPONENT));
 echo html_writer::tag('p', get_string('logsintro', helper::COMPONENT), ['class' => 'text-muted']);
 

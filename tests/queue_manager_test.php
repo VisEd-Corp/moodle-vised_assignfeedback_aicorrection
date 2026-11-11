@@ -93,8 +93,54 @@ final class queue_manager_test extends \advanced_testcase {
         $reset = queue_manager::reset_corrections([$subid], (int) $teacher->id);
         $this->assertSame(1, $reset);
 
-        $afterreset = queue_manager::fetch_queue_items((int) $assign->id);
+        $afterreset = queue_manager::fetch_queue_items((int) $assign->id, (int) $teacher->id);
         $this->assertSame('pending_correction', $afterreset[$subid]->visualstatus);
         $this->assertSame(0, $afterreset[$subid]->scoreint);
+    }
+
+    public function test_teacher_course_scoping(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $coursea = $this->getDataGenerator()->create_course();
+        $courseb = $this->getDataGenerator()->create_course();
+
+        $teachera = $this->getDataGenerator()->create_and_enrol($coursea, 'editingteacher');
+        $teacherb = $this->getDataGenerator()->create_and_enrol($courseb, 'editingteacher');
+        $studenta = $this->getDataGenerator()->create_and_enrol($coursea, 'student');
+        $studentb = $this->getDataGenerator()->create_and_enrol($courseb, 'student');
+
+        $assigna = $this->getDataGenerator()->create_module('assign', ['course' => $coursea->id, 'grade' => 100]);
+        $assignb = $this->getDataGenerator()->create_module('assign', ['course' => $courseb->id, 'grade' => 100]);
+
+        $suba = $DB->insert_record('assign_submission', (object) [
+            'assignment' => $assigna->id,
+            'userid' => $studenta->id,
+            'timecreated' => time(),
+            'timemodified' => time(),
+            'status' => 'submitted',
+            'groupid' => 0,
+            'attemptnumber' => 0,
+            'latest' => 1,
+        ]);
+        $subb = $DB->insert_record('assign_submission', (object) [
+            'assignment' => $assignb->id,
+            'userid' => $studentb->id,
+            'timecreated' => time(),
+            'timemodified' => time(),
+            'status' => 'submitted',
+            'groupid' => 0,
+            'attemptnumber' => 0,
+            'latest' => 1,
+        ]);
+
+        // Teacher A only sees Course A submissions, not Course B.
+        $itemsa = queue_manager::fetch_queue_items(0, (int) $teachera->id);
+        $this->assertArrayHasKey($suba, $itemsa);
+        $this->assertArrayNotHasKey($subb, $itemsa);
+
+        // Teacher B cannot trigger batch actions on Course A submissions.
+        $sentbyb = queue_manager::send_to_ai([$suba], (int) $teacherb->id);
+        $this->assertSame(0, $sentbyb);
     }
 }

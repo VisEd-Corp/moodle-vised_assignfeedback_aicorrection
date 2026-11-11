@@ -31,6 +31,12 @@ $settings->add(new admin_setting_configcheckbox(
     0
 ));
 
+$settings->add(new admin_setting_heading(
+    'assignfeedback_aicorrection/console_tabs',
+    '',
+    \assignfeedback_aicorrection\activity_pages::tabs(0, 'settings')
+));
+
 $settings->add(new admin_setting_configselect(
     'assignfeedback_aicorrection/defaultpublicationmode',
     new lang_string('defaultpublicationmode', 'assignfeedback_aicorrection'),
@@ -152,10 +158,4 @@ $settings->add(new admin_setting_configtext(
     new lang_string('errorlogretentiondays_desc', 'assignfeedback_aicorrection'),
     90,
     PARAM_INT
-));
-
-$settings->add(new admin_setting_heading(
-    'assignfeedback_aicorrection/queuemonitorheading',
-    new lang_string('queuestatusheading', 'assignfeedback_aicorrection'),
-    new lang_string('openqueuemonitor_settings_desc', 'assignfeedback_aicorrection')
 ));

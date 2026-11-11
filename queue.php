@@ -45,11 +45,15 @@ if ($cmid > 0) {
 } else {
     require_login();
     $context = context_system::instance();
-    if (!has_capability('moodle/site:config', $context) && !has_capability('moodle/course:manageactivities', $context)) {
+    $accessible = queue_manager::get_accessible_assignments((int) $USER->id, false);
+    if (empty($accessible) && !queue_manager::is_global_manager((int) $USER->id)) {
         require_capability('moodle/site:config', $context);
     }
     $cm = null;
     $course = null;
+    if ($assignmentfilter > 0 && !queue_manager::can_access_assignment($assignmentfilter, (int) $USER->id)) {
+        $assignmentfilter = 0;
+    }
     $assignment = $assignmentfilter > 0
         ? $DB->get_record('assign', ['id' => $assignmentfilter], '*', IGNORE_MISSING)
         : null;
@@ -121,7 +125,7 @@ if ($bulkaction !== '' && data_submitted() && confirm_sesskey()) {
     redirect($baseurl);
 }
 
-$items = queue_manager::fetch_queue_items($effectiveassignmentid);
+$items = queue_manager::fetch_queue_items($effectiveassignmentid, (int) $USER->id);
 
 $pendingcorrections = 0;
 $pendingpublications = 0;
@@ -133,30 +137,16 @@ foreach ($items as $item) {
     }
 }
 
-// Assignment filter options when operating in global support/admin mode.
+// Teacher-scoped assignment filter options when operating in multi-course/global mode.
 $assignmentoptions = [];
 if ($cmid === 0) {
-    $assignsql = "SELECT DISTINCT a.id, a.name, c.shortname
-                    FROM {assign} a
-                    JOIN {course} c ON c.id = a.course
-               LEFT JOIN {assign_plugin_config} apc
-                      ON apc.assignment = a.id
-                     AND apc.plugin = 'aicorrection'
-                     AND apc.subtype = 'assignfeedback'
-                     AND apc.name = 'enabled'
-                   WHERE apc.value = '1'
-                      OR EXISTS (SELECT 1 FROM {assignfeedback_aicorrection} ac WHERE ac.assignment = a.id)
-                ORDER BY c.shortname ASC, a.name ASC";
-    foreach ($DB->get_records_sql($assignsql) as $arow) {
-        $assignmentoptions[(int) $arow->id] = format_string($arow->shortname . ' — ' . $arow->name);
+    foreach (queue_manager::get_accessible_assignments((int) $USER->id, true) as $arow) {
+        $assignmentoptions[(int) $arow->id] = format_string($arow->courseshortname . ' — ' . $arow->name);
     }
 }
 
 echo $OUTPUT->header();
-
-if ($cmid > 0) {
-    echo activity_pages::tabs($cmid, 'queue');
-}
+echo activity_pages::tabs($cmid, 'queue');
 
 ?>
 <div class="aic-queue-card" id="aic-queue-app">
@@ -377,27 +367,38 @@ if ($cmid > 0) {
                     <td class="aic-col-center">
                         <?php if ($item->visualstatus === 'processing'): ?>
                             <span class="aic-status-badge aic-status-badge--processing">
-                                <span class="aic-spin-dot" aria-hidden="true">⚙</span>
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+                                </svg>
                                 <?php echo s($item->statuslabel); ?>
                             </span>
                         <?php elseif ($item->visualstatus === 'published'): ?>
                             <span class="aic-status-badge aic-status-badge--published">
-                                <span aria-hidden="true">✔</span>
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
                                 <?php echo s($item->statuslabel); ?>
                             </span>
                         <?php elseif ($item->visualstatus === 'pending_publication'): ?>
                             <span class="aic-status-badge aic-status-badge--pendingpub">
-                                <span aria-hidden="true">✎</span>
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+                                    <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"/>
+                                </svg>
                                 <?php echo s($item->statuslabel); ?>
                             </span>
                         <?php elseif ($item->visualstatus === 'failed'): ?>
                             <span class="aic-status-badge aic-status-badge--failed" title="<?php echo s((string) $item->errormessage); ?>">
-                                <span aria-hidden="true">⚠</span>
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+                                    <path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/>
+                                </svg>
                                 <?php echo s($item->statuslabel); ?>
                             </span>
                         <?php else: ?>
                             <span class="aic-status-badge aic-status-badge--pendingcorr">
-                                <span aria-hidden="true">🕒</span>
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <polyline points="12 6 12 12 16 14"></polyline>
+                                </svg>
                                 <?php echo s($item->statuslabel); ?>
                             </span>
                         <?php endif; ?>
@@ -415,14 +416,19 @@ if ($cmid > 0) {
                                     class="aic-action-btn aic-action-btn--reset"
                                     data-aic-single-action="reset"
                                     data-submission-id="<?php echo (int) $item->submissionid; ?>">
-                                <span aria-hidden="true">↺</span>
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="1 4 1 10 7 10"></polyline>
+                                    <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                                </svg>
                                 <?php echo s(get_string('queuereset', helper::COMPONENT)); ?>
                             </button>
                             <?php if ($item->visualstatus === 'failed' && !empty($item->errormessage)): ?>
                                 <button type="button"
                                         class="aic-action-btn aic-action-btn--view ms-1"
                                         data-aic-view-row="1">
-                                    <span aria-hidden="true">👁</span>
+                                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+                                        <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
+                                    </svg>
                                     <?php echo s(get_string('queueview', helper::COMPONENT)); ?>
                                 </button>
                             <?php endif; ?>
@@ -430,7 +436,9 @@ if ($cmid > 0) {
                             <button type="button"
                                     class="aic-action-btn aic-action-btn--view"
                                     data-aic-view-row="1">
-                                <span aria-hidden="true">👁</span>
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+                                    <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
+                                </svg>
                                 <?php echo s(get_string('queueview', helper::COMPONENT)); ?>
                             </button>
                         <?php endif; ?>
