@@ -153,3 +153,9 @@ $settings->add(new admin_setting_configtext(
     90,
     PARAM_INT
 ));
+
+$settings->add(new admin_setting_heading(
+    'assignfeedback_aicorrection/queuemonitorheading',
+    new lang_string('queuestatusheading', 'assignfeedback_aicorrection'),
+    new lang_string('openqueuemonitor_settings_desc', 'assignfeedback_aicorrection')
+));

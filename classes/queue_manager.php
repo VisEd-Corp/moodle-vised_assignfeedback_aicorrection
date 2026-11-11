@@ -1,0 +1,456 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Queue monitoring and batch action manager for AI Corrections.
+ *
+ * @package   assignfeedback_aicorrection
+ * @copyright 2026 VisEd
+ * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace assignfeedback_aicorrection;
+
+use assignfeedback_aicorrection\task\submit_correction;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Provides query, status normalization, and batch operations (Send to AI, Publish Grades, Reset)
+ * for the AI Correction Queue Status monitor used by Support, Teachers, and Administrators.
+ */
+final class queue_manager {
+
+    /**
+     * Map internal database status to the visual queue status category.
+     *
+     * @param string|null $dbstatus
+     * @return string one of: processing, pending_correction, pending_publication, published, failed
+     */
+    public static function normalize_status(?string $dbstatus): string {
+        return match ($dbstatus) {
+            'awaitingcorrection' => 'processing',
+            'completed' => 'pending_publication',
+            'published' => 'published',
+            'failed' => 'failed',
+            default => 'pending_correction',
+        };
+    }
+
+    /**
+     * Return progress percentage and color variant for a visual status.
+     *
+     * @param string $visualstatus
+     * @return array{percent: int, color: string, labelkey: string}
+     */
+    public static function status_presentation(string $visualstatus): array {
+        return match ($visualstatus) {
+            'processing' => [
+                'percent' => 50,
+                'color' => 'orange',
+                'labelkey' => 'queuestatus_processing',
+            ],
+            'pending_publication' => [
+                'percent' => 75,
+                'color' => 'orange',
+                'labelkey' => 'queuestatus_pendingpublication',
+            ],
+            'published' => [
+                'percent' => 100,
+                'color' => 'green',
+                'labelkey' => 'queuestatus_published',
+            ],
+            'failed' => [
+                'percent' => 100,
+                'color' => 'red',
+                'labelkey' => 'queuestatus_failed',
+            ],
+            default => [
+                'percent' => 25,
+                'color' => 'blue',
+                'labelkey' => 'queuestatus_pendingcorrection',
+            ],
+        };
+    }
+
+    /**
+     * Fetch all assessable submissions and their AI correction records (if any) for an assignment
+     * or across the entire site when $assignmentid === 0.
+     *
+     * @param int $assignmentid 0 for all AI-enabled assignments across the site
+     * @return array<int, \stdClass> keyed by submission id
+     */
+    public static function fetch_queue_items(int $assignmentid = 0): array {
+        global $DB;
+
+        $where = ["s.status = 'submitted'", 's.userid > 0'];
+        $params = [];
+
+        if ($assignmentid > 0) {
+            $where[] = 's.assignment = :assignmentid';
+            $params['assignmentid'] = $assignmentid;
+        } else {
+            // Include assignments that either have AI correction enabled or already have AI correction records.
+            $where[] = '(apc.value = :enabledval OR c.id IS NOT NULL)';
+            $params['enabledval'] = '1';
+        }
+
+        $wheresql = implode(' AND ', $where);
+
+        $sql = "SELECT s.id AS submissionid,
+                       s.assignment AS assignmentid,
+                       s.userid,
+                       s.attemptnumber,
+                       s.timemodified AS submissiontime,
+                       s.timecreated AS submissioncreated,
+                       a.name AS assignmentname,
+                       a.course AS courseid,
+                       a.grade AS maxgrade,
+                       crs.shortname AS courseshortname,
+                       crs.fullname AS coursefullname,
+                       u.firstname,
+                       u.lastname,
+                       u.firstnamephonetic,
+                       u.lastnamephonetic,
+                       u.middlename,
+                       u.alternatename,
+                       u.email,
+                       g.id AS gradeid,
+                       g.grade AS assignedgrade,
+                       c.id AS correctionid,
+                       c.jobid,
+                       c.status AS rawstatus,
+                       c.grade100,
+                       c.feedbackhtml,
+                       c.itemscores,
+                       c.errormessage,
+                       c.confighash,
+                       c.reconcileattempts,
+                       c.reviewedby,
+                       c.reviewedat,
+                       c.timemodified AS correctionmodified
+                  FROM {assign_submission} s
+                  JOIN {assign} a ON a.id = s.assignment
+                  JOIN {course} crs ON crs.id = a.course
+                  JOIN {user} u ON u.id = s.userid AND u.deleted = 0
+             LEFT JOIN {assign_grades} g
+                    ON g.assignment = s.assignment
+                   AND g.userid = s.userid
+                   AND g.attemptnumber = s.attemptnumber
+             LEFT JOIN {assignfeedback_aicorrection} c
+                    ON c.grade = g.id
+             LEFT JOIN {assign_plugin_config} apc
+                    ON apc.assignment = a.id
+                   AND apc.plugin = 'aicorrection'
+                   AND apc.subtype = 'assignfeedback'
+                   AND apc.name = 'enabled'
+                 WHERE {$wheresql}
+              ORDER BY s.timemodified DESC, s.id DESC";
+
+        $records = $DB->get_records_sql($sql, $params);
+        $items = [];
+
+        foreach ($records as $row) {
+            $visualstatus = self::normalize_status($row->rawstatus ?? null);
+            $pres = self::status_presentation($visualstatus);
+            $score = $row->grade100 !== null ? (int) round((float) $row->grade100) : 0;
+            $submissionts = (int) ($row->submissiontime ?: $row->submissioncreated);
+
+            $row->studentname = fullname($row);
+            $row->trynumber = (int) $row->attemptnumber + 1;
+            $row->submissiontimestamp = $submissionts;
+            $row->submissionformatted = gmdate('Y-m-d H:i:s', $submissionts);
+            $row->visualstatus = $visualstatus;
+            $row->progresspercent = $pres['percent'];
+            $row->progresscolor = $pres['color'];
+            $row->statuslabel = get_string($pres['labelkey'], helper::COMPONENT);
+            $row->scoreint = $score;
+
+            $items[(int) $row->submissionid] = $row;
+        }
+
+        return $items;
+    }
+
+    /**
+     * Ensure an assign_grades row and an assignfeedback_aicorrection row exist for a submission.
+     *
+     * @param \stdClass $submission
+     * @return array{grade: \stdClass, correction: \stdClass}
+     */
+    public static function ensure_grade_and_correction(\stdClass $submission): array {
+        global $DB;
+
+        $grade = $DB->get_record('assign_grades', [
+            'assignment' => $submission->assignment,
+            'userid' => $submission->userid,
+            'attemptnumber' => $submission->attemptnumber,
+        ], '*', IGNORE_MISSING);
+
+        $now = time();
+        if (!$grade) {
+            $grade = (object) [
+                'assignment' => (int) $submission->assignment,
+                'userid' => (int) $submission->userid,
+                'timecreated' => $now,
+                'timemodified' => $now,
+                'grader' => -1,
+                'grade' => -1,
+                'attemptnumber' => (int) $submission->attemptnumber,
+            ];
+            $grade->id = $DB->insert_record('assign_grades', $grade);
+        }
+
+        $correction = $DB->get_record('assignfeedback_aicorrection', [
+            'grade' => $grade->id,
+        ], '*', IGNORE_MISSING);
+
+        if (!$correction) {
+            $config = evaluation_config::for_assignment((int) $submission->assignment);
+            $correction = (object) [
+                'assignment' => (int) $submission->assignment,
+                'grade' => (int) $grade->id,
+                'jobid' => null,
+                'status' => 'queued',
+                'grade100' => null,
+                'feedbackhtml' => null,
+                'itemscores' => null,
+                'promptmode' => $config['prompt_mode'] ?? 'standard',
+                'configsnapshot' => json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'confighash' => evaluation_config::hash($config),
+                'errormessage' => null,
+                'reconcileattempts' => 0,
+                'timecreated' => $now,
+                'timemodified' => $now,
+            ];
+            $correction->id = $DB->insert_record('assignfeedback_aicorrection', $correction);
+        }
+
+        return ['grade' => $grade, 'correction' => $correction];
+    }
+
+    /**
+     * Queue one or more submissions for AI correction ("Send to AI").
+     *
+     * @param int[] $submissionids
+     * @param int $actorid
+     * @return int number of submissions queued
+     */
+    public static function send_to_ai(array $submissionids, int $actorid): int {
+        global $DB;
+
+        $count = 0;
+        foreach ($submissionids as $subid) {
+            $subid = (int) $subid;
+            if ($subid <= 0) {
+                continue;
+            }
+            $submission = $DB->get_record('assign_submission', ['id' => $subid], '*', IGNORE_MISSING);
+            if (!$submission || $submission->status !== 'submitted') {
+                continue;
+            }
+
+            $pair = self::ensure_grade_and_correction($submission);
+            $correction = $pair['correction'];
+            $config = evaluation_config::for_assignment((int) $submission->assignment);
+
+            $DB->update_record('assignfeedback_aicorrection', (object) [
+                'id' => $correction->id,
+                'status' => 'awaitingcorrection',
+                'errormessage' => null,
+                'timemodified' => time(),
+            ]);
+
+            \core\task\manager::queue_adhoc_task(
+                submit_correction::instance((int) $submission->id, $config, true),
+                true
+            );
+
+            activity_logger::record(
+                'recorrection_requested',
+                'Support/Admin sent submission to AI from the Queue Monitor.',
+                [
+                    'assignment' => (int) $submission->assignment,
+                    'userid' => (int) $submission->userid,
+                    'actorid' => $actorid,
+                    'gradeid' => (int) $pair['grade']->id,
+                    'submissionid' => (int) $submission->id,
+                    'attemptnumber' => (int) $submission->attemptnumber,
+                ]
+            );
+            $count++;
+        }
+
+        return $count;
+    }
+
+    /**
+     * Reset one or more submissions back to queued state and re-dispatch to AI ("Reset").
+     *
+     * @param int[] $submissionids
+     * @param int $actorid
+     * @return int number of submissions reset
+     */
+    public static function reset_corrections(array $submissionids, int $actorid): int {
+        global $DB;
+
+        $count = 0;
+        foreach ($submissionids as $subid) {
+            $subid = (int) $subid;
+            if ($subid <= 0) {
+                continue;
+            }
+            $submission = $DB->get_record('assign_submission', ['id' => $subid], '*', IGNORE_MISSING);
+            if (!$submission) {
+                continue;
+            }
+
+            $pair = self::ensure_grade_and_correction($submission);
+            $correction = $pair['correction'];
+            $config = evaluation_config::for_assignment((int) $submission->assignment);
+
+            $DB->update_record('assignfeedback_aicorrection', (object) [
+                'id' => $correction->id,
+                'status' => 'queued',
+                'jobid' => null,
+                'grade100' => null,
+                'feedbackhtml' => null,
+                'itemscores' => null,
+                'errormessage' => null,
+                'reconcileattempts' => 0,
+                'reviewedby' => null,
+                'reviewedat' => null,
+                'timemodified' => time(),
+            ]);
+
+            if ($submission->status === 'submitted') {
+                \core\task\manager::queue_adhoc_task(
+                    submit_correction::instance((int) $submission->id, $config, true),
+                    true
+                );
+            }
+
+            activity_logger::record(
+                'recorrection_requested',
+                'Support/Admin reset correction status from the Queue Monitor.',
+                [
+                    'assignment' => (int) $submission->assignment,
+                    'userid' => (int) $submission->userid,
+                    'actorid' => $actorid,
+                    'gradeid' => (int) $pair['grade']->id,
+                    'submissionid' => (int) $submission->id,
+                    'attemptnumber' => (int) $submission->attemptnumber,
+                ]
+            );
+            $count++;
+        }
+
+        return $count;
+    }
+
+    /**
+     * Publish AI grades for one or more completed corrections ("Publish Grades").
+     *
+     * @param int[] $submissionids
+     * @param int $actorid
+     * @return int number of grades published
+     */
+    public static function publish_grades(array $submissionids, int $actorid): int {
+        global $DB, $CFG;
+        require_once($CFG->dirroot . '/mod/assign/locallib.php');
+
+        $count = 0;
+        $now = time();
+
+        foreach ($submissionids as $subid) {
+            $subid = (int) $subid;
+            if ($subid <= 0) {
+                continue;
+            }
+            $submission = $DB->get_record('assign_submission', ['id' => $subid], '*', IGNORE_MISSING);
+            if (!$submission) {
+                continue;
+            }
+
+            $grade = $DB->get_record('assign_grades', [
+                'assignment' => $submission->assignment,
+                'userid' => $submission->userid,
+                'attemptnumber' => $submission->attemptnumber,
+            ], '*', IGNORE_MISSING);
+            if (!$grade) {
+                continue;
+            }
+
+            $correction = $DB->get_record('assignfeedback_aicorrection', [
+                'grade' => $grade->id,
+            ], '*', IGNORE_MISSING);
+            if (!$correction || $correction->grade100 === null) {
+                continue;
+            }
+
+            $cm = get_coursemodule_from_instance('assign', $submission->assignment, 0, false, IGNORE_MISSING);
+            if ($cm) {
+                $course = $DB->get_record('course', ['id' => $cm->course], '*', IGNORE_MISSING);
+                if ($course) {
+                    $context = \context_module::instance($cm->id);
+                    $assign = new \assign($context, $cm, $course);
+                    $maxgrade = (float) $assign->get_instance()->grade;
+                    if ($maxgrade > 0) {
+                        $counting = helper::best_grade100((int) $submission->assignment, (int) $submission->userid);
+                        if ($counting === null) {
+                            $counting = (float) $correction->grade100;
+                        }
+                        $grade->grade = round($counting / 100 * $maxgrade, 5);
+                        $grade->grader = $actorid;
+                        $grade->timemodified = $now;
+                        $assign->update_grade($grade);
+                    }
+                }
+            }
+
+            $DB->update_record('assignfeedback_aicorrection', (object) [
+                'id' => $correction->id,
+                'status' => 'published',
+                'reviewedby' => $actorid,
+                'reviewedat' => $now,
+                'timemodified' => $now,
+            ]);
+
+            scorm_paper_bridge::sync_grade_to_scorm(
+                $correction,
+                (float) $correction->grade100,
+                (string) ($correction->feedbackhtml ?? '')
+            );
+
+            activity_logger::record(
+                'review_published',
+                'Support/Admin published AI grade from the Queue Monitor.',
+                [
+                    'assignment' => (int) $submission->assignment,
+                    'userid' => (int) $submission->userid,
+                    'actorid' => $actorid,
+                    'gradeid' => (int) $grade->id,
+                    'submissionid' => (int) $submission->id,
+                    'attemptnumber' => (int) $submission->attemptnumber,
+                    'jobid' => (string) ($correction->jobid ?? ''),
+                ]
+            );
+            $count++;
+        }
+
+        return $count;
+    }
+}

@@ -345,6 +345,29 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
         ]]);
 
         if ($assignmentid > 0) {
+            $queueurl = new moodle_url(
+                '/mod/assign/feedback/aicorrection/queue.php',
+                ['id' => $this->assignment->get_course_module()->id]
+            );
+            $mform->addElement(
+                'static',
+                'assignfeedback_aicorrection_queue',
+                get_string('activitytab_queue', 'assignfeedback_aicorrection'),
+                html_writer::link(
+                    $queueurl,
+                    get_string('openqueuemonitor', 'assignfeedback_aicorrection'),
+                    ['class' => 'btn btn-primary']
+                ) . html_writer::div(
+                    get_string('openqueuemonitor_desc', 'assignfeedback_aicorrection'),
+                    'form-text text-muted mt-2'
+                )
+            );
+            $mform->hideIf(
+                'assignfeedback_aicorrection_queue',
+                'assignfeedback_aicorrection_enabled',
+                'notchecked'
+            );
+
             $simulateurl = new moodle_url(
                 '/mod/assign/feedback/aicorrection/simulate.php',
                 ['id' => $this->assignment->get_course_module()->id]

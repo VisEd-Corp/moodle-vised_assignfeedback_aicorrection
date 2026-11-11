@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'assignfeedback_aicorrection';
-$plugin->version   = 2026111000;
+$plugin->version   = 2026111101;
 
 // Moodle 5.2. The 5.x tree moved the webroot into public/ and the CLI scripts
 // out of it, so this plugin does not support earlier branches.

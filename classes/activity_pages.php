@@ -28,6 +28,11 @@ final class activity_pages {
 
         $tabs = [
             new \tabobject(
+                'queue',
+                new \moodle_url('/mod/assign/feedback/aicorrection/queue.php', ['id' => $cmid]),
+                get_string('activitytab_queue', helper::COMPONENT)
+            ),
+            new \tabobject(
                 'configuration',
                 new \moodle_url('/course/modedit.php', ['update' => $cmid, 'return' => 1]),
                 get_string('activitytab_configuration', helper::COMPONENT)
