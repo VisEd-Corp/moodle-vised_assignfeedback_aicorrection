@@ -46,7 +46,7 @@ function assignfeedback_aicorrection_extend_settings_navigation(
         }
         $modulesettings->add(
             get_string('pluginname', 'assignfeedback_aicorrection'),
-            new moodle_url('/mod/assign/feedback/aicorrection/queue.php', ['id' => (int) $cm->id]),
+            new moodle_url('/mod/assign/feedback/aicorrection/queue.php', ['assignmentid' => (int) $cm->instance]),
             navigation_node::TYPE_SETTING,
             null,
             'assignfeedback_aicorrection_console',

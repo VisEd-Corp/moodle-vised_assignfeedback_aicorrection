@@ -300,6 +300,14 @@ class observer {
                 'details' => ['recorrection' => $recorrection],
             ]
         );
+
+        $subid = (int) $submission->id;
+        \core\shutdown_manager::register_function(static function(int $id): void {
+            if (function_exists('fastcgi_finish_request')) {
+                @fastcgi_finish_request();
+            }
+            queue_manager::dispatch_submission_now($id);
+        }, [$subid]);
     }
 
     /**

@@ -854,7 +854,7 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
      * @return string
      */
     private function publication_mode(): string {
-        return $this->get_config('mode') ?: ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED;
+        return $this->get_config('mode') ?: \assignfeedback_aicorrection\helper::default_publication_mode();
     }
 
     /**
@@ -946,10 +946,28 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
             ])
             : null;
 
+        $ispending = in_array($correction->status, ['queued', 'awaitingcorrection'], true);
+        $pollurl = '';
+        if ($ispending && $userid > 0) {
+            global $DB, $PAGE;
+            $attemptnumber = (int) ($DB->get_field('assign_grades', 'attemptnumber', ['id' => $correction->grade]) ?: 0);
+            $pollurl = (new moodle_url('/mod/assign/feedback/aicorrection/poll.php', [
+                'mode' => 'attempt',
+                'assignmentid' => (int) $correction->assignment,
+                'userid' => $userid,
+                'attemptnumber' => $attemptnumber,
+            ]))->out(false);
+            $PAGE->requires->js_call_amd('assignfeedback_aicorrection/poll', 'init', [[
+                'pollUrl' => $pollurl,
+                'intervalMs' => 4500,
+            ]]);
+        }
+
         return $OUTPUT->render_from_template('assignfeedback_aicorrection/correction', [
             'status' => $status,
             'statusclass' => $statusclasses[$correction->status] ?? 'secondary',
-            'ispending' => in_array($correction->status, ['queued', 'awaitingcorrection'], true),
+            'ispending' => $ispending,
+            'pollurl' => $pollurl,
             'pendingmessage' => get_string('pendingmessage', 'assignfeedback_aicorrection'),
             'isawaitingreview' => $supervisedreview,
             'reviewreadymessage' => get_string('reviewreadymessage', 'assignfeedback_aicorrection'),

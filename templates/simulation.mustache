@@ -57,12 +57,12 @@
     <details class="mt-3" {{#failed}}open{{/failed}}>
         <summary class="fw-semibold">{{#str}}simulationdetails, assignfeedback_aicorrection{{/str}}</summary>
         <dl class="row small mt-3">
-            <dt class="col-md-3">Job ID</dt><dd class="col-md-9"><code>{{jobid}}</code></dd>
+            <dt class="col-md-3">{{#str}}jobid, assignfeedback_aicorrection{{/str}}</dt><dd class="col-md-9"><code>{{jobid}}</code></dd>
             <dt class="col-md-3">{{#str}}configsnapshot, assignfeedback_aicorrection{{/str}}</dt>
             <dd class="col-md-9"><code>{{confighash}}</code></dd>
-            <dt class="col-md-3">Service config hash</dt><dd class="col-md-9"><code>{{serviceconfighash}}</code></dd>
-            <dt class="col-md-3">Runtime fingerprint</dt><dd class="col-md-9"><code>{{runtimefingerprint}}</code></dd>
-            <dt class="col-md-3">Approval hash</dt><dd class="col-md-9"><code>{{approvalhash}}</code></dd>
+            <dt class="col-md-3">{{#str}}serviceconfighash, assignfeedback_aicorrection{{/str}}</dt><dd class="col-md-9"><code>{{serviceconfighash}}</code></dd>
+            <dt class="col-md-3">{{#str}}runtimefingerprint, assignfeedback_aicorrection{{/str}}</dt><dd class="col-md-9"><code>{{runtimefingerprint}}</code></dd>
+            <dt class="col-md-3">{{#str}}approvalhash, assignfeedback_aicorrection{{/str}}</dt><dd class="col-md-9"><code>{{approvalhash}}</code></dd>
             {{#hasprocessingtime}}
                 <dt class="col-md-3">{{#str}}processingtime, assignfeedback_aicorrection{{/str}}</dt>
                 <dd class="col-md-9">{{processingtime}} s</dd>

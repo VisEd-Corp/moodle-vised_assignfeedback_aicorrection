@@ -44,10 +44,11 @@ final class activity_pages {
 
         $params = $cmid > 0 ? ['id' => $cmid] : [];
 
+        // Queue Status always opens the unified global queue monitor.
         $tabs = [
             new \tabobject(
                 'queue',
-                new \moodle_url('/mod/assign/feedback/aicorrection/queue.php', $params),
+                new \moodle_url('/mod/assign/feedback/aicorrection/queue.php'),
                 get_string('activitytab_queue', helper::COMPONENT)
             ),
             new \tabobject(
@@ -100,49 +101,105 @@ final class activity_pages {
     }
 
     /**
+     * Render grouped <option> elements for accessible assignments organized by course,
+     * placing AI-enabled assignments first and non-AI assignments in a separate optgroup.
+     *
+     * @param int $selectedvalue cmid (when $useassignid=false) or assignment id (when $useassignid=true)
+     * @param bool $allowall include "All AI-Enabled Assignments" option (value=0)
+     * @param bool $onlyai only list AI-enabled / history-bearing assignments
+     * @param bool $useassignid use $a->id instead of $a->cmid as option value
+     * @return string HTML options/optgroups
+     */
+    public static function assignment_options_html(
+        int $selectedvalue,
+        bool $allowall = false,
+        bool $onlyai = false,
+        bool $useassignid = false
+    ): string {
+        global $USER;
+
+        $userid = (int) ($USER->id ?? 0);
+        $accessible = queue_manager::get_accessible_assignments($userid, $onlyai);
+        $html = '';
+
+        if ($allowall) {
+            $sel = $selectedvalue === 0 ? ' selected' : '';
+            $alllabel = queue_manager::is_global_manager($userid)
+                ? get_string('allassignments', helper::COMPONENT)
+                : get_string('allmyassignments', helper::COMPONENT);
+            $html .= '<option value="0"' . $sel . '>' . s($alllabel) . '</option>';
+        }
+
+        $aigroups = [];
+        $nonaigroups = [];
+        foreach ($accessible as $a) {
+            $isai = ((string) $a->aicorrectionenabled === '1') || ((int) ($a->correctioncount ?? 0) > 0);
+            $courselabel = format_string($a->courseshortname);
+            if ($isai) {
+                $aigroups[$courselabel][] = $a;
+            } elseif (!$onlyai) {
+                $nonaigroups[$courselabel][] = $a;
+            }
+        }
+
+        foreach ($aigroups as $courselabel => $rows) {
+            $html .= '<optgroup label="' . s($courselabel) . '">';
+            foreach ($rows as $a) {
+                $val = $useassignid ? (int) $a->id : (int) $a->cmid;
+                $sel = $selectedvalue === $val ? ' selected' : '';
+                $html .= '<option value="' . $val . '"' . $sel . '>'
+                    . s(format_string($a->name)) . '</option>';
+            }
+            $html .= '</optgroup>';
+        }
+
+        if (!empty($nonaigroups)) {
+            $html .= '<optgroup label="' . s(get_string('otherassignmentsnoai', helper::COMPONENT)) . '">';
+            foreach ($nonaigroups as $courselabel => $rows) {
+                foreach ($rows as $a) {
+                    $val = $useassignid ? (int) $a->id : (int) $a->cmid;
+                    $sel = $selectedvalue === $val ? ' selected' : '';
+                    $html .= '<option value="' . $val . '"' . $sel . '>'
+                        . s($courselabel . ' — ' . format_string($a->name)) . '</option>';
+                }
+            }
+            $html .= '</optgroup>';
+        }
+
+        return $html;
+    }
+
+    /**
      * Render a teacher-scoped Course & Assignment selector bar so teachers/admins can switch
      * between their authorized assignments directly inside any tab.
      *
      * @param int $currentcmid
      * @param string $scriptpath e.g. '/mod/assign/feedback/aicorrection/configure.php'
-     * @param bool $allowall whether to include an "All My Courses / Assignments" option (id=0)
+     * @param bool $allowall whether to include an "All AI-Enabled Assignments" option (id=0)
+     * @param bool $onlyai restrict list to AI-enabled assignments
      * @return string HTML
      */
     public static function assignment_selector(
         int $currentcmid,
         string $scriptpath,
-        bool $allowall = false
+        bool $allowall = false,
+        bool $onlyai = false
     ): string {
         global $USER;
 
-        $accessible = queue_manager::get_accessible_assignments((int) ($USER->id ?? 0), false);
-        if (empty($accessible)) {
+        $accessible = queue_manager::get_accessible_assignments((int) ($USER->id ?? 0), $onlyai);
+        if (empty($accessible) && !$allowall) {
             return '';
         }
 
         $actionurl = (new \moodle_url($scriptpath))->out_omit_querystring();
-        $optionshtml = '';
-        if ($allowall) {
-            $sel = $currentcmid === 0 ? ' selected' : '';
-            $alllabel = queue_manager::is_global_manager((int) ($USER->id ?? 0))
-                ? get_string('allassignments', helper::COMPONENT)
-                : get_string('allmyassignments', helper::COMPONENT);
-            $optionshtml .= '<option value="0"' . $sel . '>' . s($alllabel) . '</option>';
-        }
+        $optionshtml = self::assignment_options_html($currentcmid, $allowall, $onlyai, false);
 
-        foreach ($accessible as $a) {
-            $cmid = (int) $a->cmid;
-            $sel = $currentcmid === $cmid ? ' selected' : '';
-            $badge = ((string) $a->aicorrectionenabled === '1') ? ' [AI]' : '';
-            $label = format_string($a->courseshortname) . ' — ' . format_string($a->name) . $badge;
-            $optionshtml .= '<option value="' . $cmid . '"' . $sel . '>' . s($label) . '</option>';
-        }
-
-        return '<form method="get" action="' . s($actionurl) . '" class="d-flex align-items-center gap-2 mb-3 aic-context-bar">'
-            . '<label for="aic-cmid-select" class="fw-semibold text-secondary mb-0 small text-uppercase">'
+        return '<form method="get" action="' . s($actionurl) . '" class="d-flex align-items-center gap-2 mb-3 assignfeedback-aicorrection-context-bar">'
+            . '<label for="assignfeedback-aicorrection-cmid-select" class="fw-semibold text-secondary mb-0 small text-uppercase">'
             . s(get_string('selectcourseassignment', helper::COMPONENT))
             . ':</label>'
-            . '<select id="aic-cmid-select" name="id" class="form-select form-select-sm w-auto" onchange="this.form.submit()">'
+            . '<select id="assignfeedback-aicorrection-cmid-select" name="id" class="form-select form-select-sm w-auto" onchange="this.form.submit()">'
             . $optionshtml
             . '</select>'
             . '</form>';

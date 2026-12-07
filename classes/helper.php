@@ -105,10 +105,19 @@ class helper {
     }
 
     /**
+     * Site-wide default publication mode for AI correction.
+     *
+     * @return string
+     */
+    public static function default_publication_mode(): string {
+        $mode = (string) get_config(self::COMPONENT, 'defaultpublicationmode');
+        return $mode === self::MODE_AUTO ? self::MODE_AUTO : self::MODE_SUPERVISED;
+    }
+
+    /**
      * Publication mode configured on an assignment.
      *
-     * Defaults to supervised: publishing an AI grade with no human gate should
-     * be a deliberate choice, not what happens when nothing was chosen.
+     * Falls back to the configured site default when no per-assignment override exists.
      *
      * @param int $assignmentid
      * @return string
@@ -128,7 +137,7 @@ class helper {
             IGNORE_MISSING
         );
 
-        return $mode ?: self::MODE_SUPERVISED;
+        return $mode ?: self::default_publication_mode();
     }
 
     /**

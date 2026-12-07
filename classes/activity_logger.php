@@ -1,5 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
  * Sanitised operational logging for AI correction workflows.
@@ -149,5 +162,202 @@ final class activity_logger {
             $message
         );
         return self::truncate((string) $message, 4000);
+    }
+
+    /**
+     * Human-readable event label.
+     *
+     * @param string $event
+     * @return string
+     */
+    public static function event_label(string $event): string {
+        $key = 'logevent_' . $event;
+        return get_string_manager()->string_exists($key, helper::COMPONENT)
+            ? get_string($key, helper::COMPONENT)
+            : str_replace('_', ' ', ucfirst($event));
+    }
+
+    /**
+     * Query operational logs, status summary cards, and heartbeat across one or more assignments.
+     * Shared between logs.php and poll.php.
+     *
+     * @param int[] $assignmentids empty array returns empty dataset
+     * @param array<string, mixed> $filters keys: level, eventtype, userid, jobid, days, errorsonly, page, perpage, limitnum
+     * @param array<int, string> $assignmentlabels map of assignmentid => display label
+     * @return array<string, mixed>
+     */
+    public static function query_dashboard(array $assignmentids, array $filters, array $assignmentlabels = []): array {
+        global $DB;
+
+        $assignmentids = array_values(array_unique(array_filter(array_map('intval', $assignmentids))));
+        $lastworker = (int) get_config(helper::COMPONENT, 'lastworkerrun');
+        $lastreconcile = (int) get_config(helper::COMPONENT, 'lastreconcilerun');
+        $heartbeat = get_string('logtaskheartbeat', helper::COMPONENT, (object) [
+            'worker' => $lastworker > 0 ? userdate($lastworker) : get_string('never'),
+            'reconcile' => $lastreconcile > 0 ? userdate($lastreconcile) : get_string('never'),
+        ]);
+
+        if (empty($assignmentids)) {
+            return [
+                'count' => 0,
+                'logs' => [],
+                'users' => [],
+                'cards' => self::build_status_cards([], 0),
+                'heartbeat' => $heartbeat,
+                'eventrecords' => [],
+                'studentnames' => [],
+                'rows' => [],
+            ];
+        }
+
+        [$asgnsql, $asgnparams] = $DB->get_in_or_equal($assignmentids, SQL_PARAMS_NAMED, 'asgn');
+        $where = ["l.assignment {$asgnsql}"];
+        $params = $asgnparams;
+
+        $level = (string) ($filters['level'] ?? '');
+        $errorsonly = !empty($filters['errorsonly']);
+        $eventtype = (string) ($filters['eventtype'] ?? '');
+        $userid = (int) ($filters['userid'] ?? 0);
+        $jobid = (string) ($filters['jobid'] ?? '');
+        $days = (int) ($filters['days'] ?? 7);
+        $page = max(0, (int) ($filters['page'] ?? 0));
+        $perpage = max(1, (int) ($filters['perpage'] ?? 50));
+        $limitnum = array_key_exists('limitnum', $filters) ? (int) $filters['limitnum'] : $perpage;
+        $limitfrom = array_key_exists('limitfrom', $filters) ? (int) $filters['limitfrom'] : ($page * $perpage);
+
+        if ($errorsonly || $level === self::LEVEL_ERROR) {
+            $where[] = 'l.level = :level';
+            $params['level'] = self::LEVEL_ERROR;
+        } elseif (in_array($level, self::levels(), true)) {
+            $where[] = 'l.level = :level';
+            $params['level'] = $level;
+        }
+        if ($eventtype !== '') {
+            $where[] = 'l.eventtype = :eventtype';
+            $params['eventtype'] = $eventtype;
+        }
+        if ($userid > 0) {
+            $where[] = 'l.userid = :userid';
+            $params['userid'] = $userid;
+        }
+        if ($jobid !== '') {
+            $where[] = $DB->sql_like('l.jobid', ':jobid', false);
+            $params['jobid'] = '%' . $DB->sql_like_escape($jobid) . '%';
+        }
+        if (in_array($days, [1, 7, 30, 90], true)) {
+            $where[] = 'l.timecreated >= :since';
+            $params['since'] = time() - ($days * DAYSECS);
+        }
+        $wheresql = implode(' AND ', $where);
+
+        $count = (int) $DB->count_records_sql(
+            "SELECT COUNT(1) FROM {assignfeedback_ailog} l WHERE {$wheresql}",
+            $params
+        );
+        $logs = $DB->get_records_sql(
+            "SELECT l.*
+               FROM {assignfeedback_ailog} l
+              WHERE {$wheresql}
+           ORDER BY l.timecreated DESC, l.id DESC",
+            $params,
+            $limitfrom,
+            $limitnum
+        );
+
+        $userids = array_values(array_unique(array_filter(array_map(
+            static fn($log) => (int) $log->userid,
+            $logs
+        ))));
+        $users = empty($userids) ? [] : $DB->get_records_list('user', 'id', $userids);
+
+        $statuscounts = $DB->get_records_sql(
+            "SELECT status, COUNT(1) AS total
+               FROM {assignfeedback_aicorrection}
+              WHERE assignment {$asgnsql}
+           GROUP BY status",
+            $asgnparams
+        );
+        $recentsimulations = (int) $DB->count_records_select(
+            'assignfeedback_aicsim',
+            "assignment {$asgnsql} AND timecreated >= :simsince",
+            $asgnparams + ['simsince' => time() - DAYSECS]
+        );
+        $cards = self::build_status_cards($statuscounts, $recentsimulations);
+
+        $eventrecords = $DB->get_records_sql(
+            "SELECT eventtype, COUNT(1) AS total
+               FROM {assignfeedback_ailog}
+              WHERE assignment {$asgnsql}
+           GROUP BY eventtype
+           ORDER BY eventtype",
+            $asgnparams
+        );
+        $loggeduserids = $DB->get_fieldset_sql(
+            "SELECT DISTINCT userid
+               FROM {assignfeedback_ailog}
+              WHERE assignment {$asgnsql}
+                AND userid IS NOT NULL",
+            $asgnparams
+        );
+        $studentrecords = empty($loggeduserids)
+            ? []
+            : $DB->get_records_list('user', 'id', $loggeduserids);
+        $studentnames = [];
+        foreach ($studentrecords as $student) {
+            $studentnames[(int) $student->id] = fullname($student);
+        }
+        \core_collator::asort($studentnames);
+
+        $rows = [];
+        foreach ($logs as $log) {
+            $aid = (int) $log->assignment;
+            $rows[] = [
+                'id' => (int) $log->id,
+                'assignmentid' => $aid,
+                'assignmentlabel' => $assignmentlabels[$aid] ?? '',
+                'time' => userdate($log->timecreated),
+                'timecreated' => (int) $log->timecreated,
+                'level' => (string) $log->level,
+                'levellabel' => get_string('loglevel_' . $log->level, helper::COMPONENT),
+                'student' => isset($users[$log->userid]) ? fullname($users[$log->userid]) : '—',
+                'attempt' => $log->attemptnumber === null ? '—' : (string) ((int) $log->attemptnumber + 1),
+                'eventtype' => (string) $log->eventtype,
+                'operation' => self::event_label((string) $log->eventtype),
+                'jobid' => (string) ($log->jobid ?? ''),
+                'message' => (string) $log->message,
+            ];
+        }
+
+        return [
+            'count' => $count,
+            'logs' => $logs,
+            'users' => $users,
+            'cards' => $cards,
+            'heartbeat' => $heartbeat,
+            'eventrecords' => $eventrecords,
+            'studentnames' => $studentnames,
+            'rows' => $rows,
+        ];
+    }
+
+    /**
+     * Build summary metric cards from status counts.
+     *
+     * @param array<string, \stdClass> $statuscounts
+     * @param int $recentsimulations
+     * @return array<int, array{key: string, label: string, value: int}>
+     */
+    private static function build_status_cards(array $statuscounts, int $recentsimulations): array {
+        $countstatus = static fn(string $status): int => isset($statuscounts[$status])
+            ? (int) $statuscounts[$status]->total
+            : 0;
+        return [
+            ['key' => 'queued', 'label' => get_string('status_queued', helper::COMPONENT), 'value' => $countstatus('queued')],
+            ['key' => 'awaitingcorrection', 'label' => get_string('status_awaitingcorrection', helper::COMPONENT), 'value' => $countstatus('awaitingcorrection')],
+            ['key' => 'completed', 'label' => get_string('status_awaitingreview', helper::COMPONENT), 'value' => $countstatus('completed')],
+            ['key' => 'published', 'label' => get_string('status_published', helper::COMPONENT), 'value' => $countstatus('published')],
+            ['key' => 'failed', 'label' => get_string('status_failed', helper::COMPONENT), 'value' => $countstatus('failed')],
+            ['key' => 'simulations', 'label' => get_string('recentsimulations', helper::COMPONENT), 'value' => $recentsimulations],
+        ];
     }
 }

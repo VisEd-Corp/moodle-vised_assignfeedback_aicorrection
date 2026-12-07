@@ -281,10 +281,96 @@ final class queue_manager {
             $row->statuslabel = get_string($pres['labelkey'], helper::COMPONENT);
             $row->scoreint = $score;
 
+            $sincetimestamp = (int) ($row->correctionmodified ?: $submissionts);
+            $elapsed = max(0, time() - $sincetimestamp);
+            $row->elapsedseconds = $elapsed;
+            if (in_array($visualstatus, ['pending_correction', 'processing'], true)) {
+                $row->elapsedlabel = self::format_elapsed($elapsed);
+            } else {
+                $row->elapsedlabel = '';
+            }
+
             $items[(int) $row->submissionid] = $row;
         }
 
         return $items;
+    }
+
+    /**
+     * Serialize queue items for queue.php rendering and poll.php JSON responses.
+     *
+     * @param array<int, \stdClass> $items
+     * @return array<int, array<string, mixed>>
+     */
+    public static function serialize_items(array $items): array {
+        $rows = [];
+        $cmcache = [];
+        foreach ($items as $item) {
+            $aid = (int) $item->assignmentid;
+            if (!array_key_exists($aid, $cmcache)) {
+                $cmcache[$aid] = get_coursemodule_from_instance('assign', $aid, 0, false, IGNORE_MISSING);
+            }
+            $rowcm = $cmcache[$aid];
+            $graderurl = $rowcm
+                ? (new \moodle_url('/mod/assign/view.php', [
+                    'id' => $rowcm->id,
+                    'action' => 'grader',
+                    'userid' => $item->userid,
+                ]))->out(false)
+                : '';
+            $logsurl = $rowcm
+                ? (new \moodle_url('/mod/assign/feedback/aicorrection/logs.php', [
+                    'id' => $rowcm->id,
+                    'userid' => $item->userid,
+                ]))->out(false)
+                : '';
+            $feedbackhtml = empty($item->feedbackhtml)
+                ? ''
+                : format_text((string) $item->feedbackhtml, FORMAT_HTML, ['noclean' => false]);
+            $rows[] = [
+                'submissionid' => (int) $item->submissionid,
+                'assignmentid' => $aid,
+                'userid' => (int) $item->userid,
+                'studentname' => (string) $item->studentname,
+                'assignmentname' => format_string($item->assignmentname),
+                'courseshortname' => format_string($item->courseshortname),
+                'trynumber' => (int) $item->trynumber,
+                'submissiontime' => (string) $item->submissionformatted,
+                'visualstatus' => (string) $item->visualstatus,
+                'statuslabel' => (string) $item->statuslabel,
+                'progresspercent' => (int) $item->progresspercent,
+                'progresscolor' => (string) $item->progresscolor,
+                'elapsedseconds' => (int) ($item->elapsedseconds ?? 0),
+                'elapsedlabel' => (string) ($item->elapsedlabel ?? ''),
+                'score' => (int) $item->scoreint,
+                'jobid' => (string) ($item->jobid ?? ''),
+                'errormessage' => (string) ($item->errormessage ?? ''),
+                'feedbackhtml' => $feedbackhtml,
+                'graderurl' => $graderurl,
+                'logsurl' => $logsurl,
+            ];
+        }
+        return $rows;
+    }
+
+    /**
+     * Format elapsed seconds concisely for queue status badges.
+     *
+     * @param int $seconds
+     * @return string
+     */
+    public static function format_elapsed(int $seconds): string {
+        if ($seconds < 60) {
+            return $seconds . 's';
+        }
+        $mins = (int) floor($seconds / 60);
+        if ($mins < 60) {
+            $rem = $seconds % 60;
+            return $rem > 0 ? "{$mins}m {$rem}s" : "{$mins}m";
+        }
+        $hours = (int) floor($mins / 60);
+        $remmins = $mins % 60;
+        return $remmins > 0 ? "{$hours}h {$remmins}m" : "{$hours}h";
     }
 
     /**
@@ -332,7 +418,7 @@ final class queue_manager {
                 'itemscores' => null,
                 'promptmode' => $config['prompt_mode'] ?? 'standard',
                 'configsnapshot' => json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                'confighash' => evaluation_config::hash($config),
+                'confighash' => evaluation_config::snapshot_hash($config),
                 'errormessage' => null,
                 'reconcileattempts' => 0,
                 'timecreated' => $now,
@@ -355,6 +441,7 @@ final class queue_manager {
         global $DB;
 
         $count = 0;
+        $dispatched = [];
         foreach ($submissionids as $subid) {
             $subid = (int) $subid;
             if ($subid <= 0) {
@@ -374,7 +461,7 @@ final class queue_manager {
 
             $DB->update_record('assignfeedback_aicorrection', (object) [
                 'id' => $correction->id,
-                'status' => 'awaitingcorrection',
+                'status' => 'queued',
                 'errormessage' => null,
                 'timemodified' => time(),
             ]);
@@ -396,10 +483,67 @@ final class queue_manager {
                     'attemptnumber' => (int) $submission->attemptnumber,
                 ]
             );
+            $dispatched[] = (int) $submission->id;
             $count++;
         }
 
+        if ($count > 0 && $count <= 3) {
+            foreach ($dispatched as $sid) {
+                self::dispatch_submission_now($sid);
+            }
+        }
+
         return $count;
+    }
+
+    /**
+     * Immediately dispatch a queued submission to the AI service using a non-blocking
+     * per-submission lock so it cannot race with Moodle cron or another worker.
+     * Any failure leaves the queued ad-hoc task in place as a safe fallback.
+     *
+     * @param int $submissionid
+     * @return void
+     */
+    public static function dispatch_submission_now(int $submissionid): void {
+        global $DB;
+
+        if ($submissionid <= 0 || !helper::is_configured()) {
+            return;
+        }
+
+        $lockfactory = \core\lock\lock_config::get_lock_factory('assignfeedback_aicorrection');
+        $lock = $lockfactory->get_lock('dispatch_' . $submissionid, 0);
+        if (!$lock) {
+            return;
+        }
+
+        try {
+            $submission = $DB->get_record('assign_submission', ['id' => $submissionid], '*', IGNORE_MISSING);
+            if (!$submission || $submission->status !== 'submitted') {
+                return;
+            }
+
+            $grade = $DB->get_record('assign_grades', [
+                'assignment' => $submission->assignment,
+                'userid' => $submission->userid,
+                'attemptnumber' => $submission->attemptnumber,
+            ], '*', IGNORE_MISSING);
+            if ($grade) {
+                $correction = $DB->get_record('assignfeedback_aicorrection', ['grade' => $grade->id], '*', IGNORE_MISSING);
+                if ($correction && !in_array($correction->status, ['queued', ''], true)) {
+                    return;
+                }
+            }
+
+            $config = evaluation_config::for_assignment((int) $submission->assignment);
+            $recorrection = $grade ? $DB->record_exists('assignfeedback_aicorrection', ['grade' => $grade->id]) : false;
+            $task = submit_correction::instance((int) $submission->id, $config, $recorrection);
+            $task->execute();
+        } catch (\Throwable $e) {
+            debugging('assignfeedback_aicorrection fast dispatch deferred to cron: ' . $e->getMessage(), DEBUG_DEVELOPER);
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
@@ -413,6 +557,7 @@ final class queue_manager {
         global $DB;
 
         $count = 0;
+        $dispatched = [];
         foreach ($submissionids as $subid) {
             $subid = (int) $subid;
             if ($subid <= 0) {
@@ -449,6 +594,7 @@ final class queue_manager {
                     submit_correction::instance((int) $submission->id, $config, true),
                     true
                 );
+                $dispatched[] = (int) $submission->id;
             }
 
             activity_logger::record(
@@ -464,6 +610,12 @@ final class queue_manager {
                 ]
             );
             $count++;
+        }
+
+        if (count($dispatched) > 0 && count($dispatched) <= 3) {
+            foreach ($dispatched as $sid) {
+                self::dispatch_submission_now($sid);
+            }
         }
 
         return $count;

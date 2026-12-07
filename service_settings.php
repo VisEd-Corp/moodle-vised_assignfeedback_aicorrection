@@ -41,7 +41,7 @@ $PAGE->set_title(get_string('activitytab_servicesettings', helper::COMPONENT));
 $PAGE->set_heading(get_string('pluginname', helper::COMPONENT));
 $PAGE->navbar->add(get_string('activitytab_servicesettings', helper::COMPONENT));
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && confirm_sesskey()) {
+if (data_submitted() && confirm_sesskey()) {
     set_config('default', optional_param('default', 0, PARAM_BOOL) ? 1 : 0, helper::COMPONENT);
     $pubmode = optional_param('defaultpublicationmode', 'supervised', PARAM_ALPHA);
     set_config('defaultpublicationmode', in_array($pubmode, ['supervised', 'autocorrected'], true) ? $pubmode : 'supervised', helper::COMPONENT);
@@ -80,7 +80,7 @@ $cfg = get_config(helper::COMPONENT);
 echo $OUTPUT->header();
 echo activity_pages::tabs($cmid, 'settings');
 ?>
-<div class="aic-queue-card p-4">
+<div class="assignfeedback-aicorrection-queue-card p-4">
     <h3 class="h5 mb-3"><?php echo s(get_string('activitytab_servicesettings', helper::COMPONENT)); ?></h3>
 
     <form method="post" action="<?php echo $baseurl->out(false); ?>">
@@ -129,7 +129,7 @@ echo activity_pages::tabs($cmid, 'settings');
         </div>
 
         <hr class="my-4">
-        <h4 class="h6 fw-bold mb-3">AI Correction Service Connection &amp; Webhook</h4>
+        <h4 class="h6 fw-bold mb-3"><?php echo s(get_string('servicesection_connection', helper::COMPONENT)); ?></h4>
 
         <div class="row g-3 mb-4">
             <div class="col-md-6">
@@ -149,13 +149,13 @@ echo activity_pages::tabs($cmid, 'settings');
             <div class="col-md-3">
                 <label class="form-label fw-semibold" for="cfg_servicepassword"><?php echo s(get_string('servicepassword', helper::COMPONENT)); ?></label>
                 <input type="password" id="cfg_servicepassword" name="servicepassword" class="form-control"
-                       placeholder="<?php echo !empty($cfg->servicepassword) ? '•••••••• (configured)' : ''; ?>" autocomplete="new-password">
+                       placeholder="<?php echo !empty($cfg->servicepassword) ? s(get_string('servicepassword_configured', helper::COMPONENT)) : ''; ?>" autocomplete="new-password">
             </div>
 
             <div class="col-md-6">
                 <label class="form-label fw-semibold" for="cfg_webhooksecret"><?php echo s(get_string('webhooksecret', helper::COMPONENT)); ?></label>
                 <input type="password" id="cfg_webhooksecret" name="webhooksecret" class="form-control"
-                       placeholder="<?php echo !empty($cfg->webhooksecret) ? '•••••••• (configured)' : ''; ?>" autocomplete="new-password">
+                       placeholder="<?php echo !empty($cfg->webhooksecret) ? s(get_string('servicepassword_configured', helper::COMPONENT)) : ''; ?>" autocomplete="new-password">
                 <div class="form-text text-muted"><?php echo s(get_string('webhooksecret_desc', helper::COMPONENT)); ?></div>
             </div>
 
@@ -167,11 +167,11 @@ echo activity_pages::tabs($cmid, 'settings');
         </div>
 
         <hr class="my-4">
-        <h4 class="h6 fw-bold mb-3"><?php echo s(get_string('logsettings', helper::COMPONENT)); ?> &amp; Reconciliation</h4>
+        <h4 class="h6 fw-bold mb-3"><?php echo s(get_string('logsettings_reconciliation', helper::COMPONENT)); ?></h4>
 
         <div class="row g-3 mb-4">
             <div class="col-md-2">
-                <label class="form-label fw-semibold" for="cfg_reconcilegrace"><?php echo s(get_string('reconcilegrace', helper::COMPONENT)); ?> (s)</label>
+                <label class="form-label fw-semibold" for="cfg_reconcilegrace"><?php echo s(get_string('reconcilegrace', helper::COMPONENT) . ' ' . get_string('seconds_short', helper::COMPONENT)); ?></label>
                 <input type="number" id="cfg_reconcilegrace" name="reconcilegrace" class="form-control"
                        value="<?php echo (int) ($cfg->reconcilegrace ?? 900); ?>">
             </div>
@@ -181,7 +181,7 @@ echo activity_pages::tabs($cmid, 'settings');
                        value="<?php echo (int) ($cfg->reconcilemaxattempts ?? 8); ?>">
             </div>
             <div class="col-md-2">
-                <label class="form-label fw-semibold" for="cfg_reconcilemaxage"><?php echo s(get_string('reconcilemaxage', helper::COMPONENT)); ?> (s)</label>
+                <label class="form-label fw-semibold" for="cfg_reconcilemaxage"><?php echo s(get_string('reconcilemaxage', helper::COMPONENT) . ' ' . get_string('seconds_short', helper::COMPONENT)); ?></label>
                 <input type="number" id="cfg_reconcilemaxage" name="reconcilemaxage" class="form-control"
                        value="<?php echo (int) ($cfg->reconcilemaxage ?? DAYSECS); ?>">
             </div>

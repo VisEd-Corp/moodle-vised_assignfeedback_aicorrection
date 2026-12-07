@@ -1,6 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
-// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
  * Bridge that adapts SCORM 1.2 Paper packages (such as APOL-201-EN-Practice-Paper-scorm12)
@@ -64,12 +76,13 @@ final class scorm_paper_bridge {
         $dbman = $DB->get_manager();
 
         if ($dbman->table_exists('scorm_attempt') && $dbman->table_exists('scorm_scoes_value') && $dbman->table_exists('scorm_element')) {
-            $sql = "SELECT DISTINCT sa.scormid, sa.userid
+            $sql = "SELECT sa.scormid, sa.userid
                       FROM {scorm_attempt} sa
                       JOIN {scorm_scoes_value} sv ON sv.attemptid = sa.id
                       JOIN {scorm_element} se ON se.id = sv.elementid
                      WHERE se.element IN ('cmi.suspend_data', 'cmi.core.lesson_status', 'cmi.core.lesson_location')
-                  ORDER BY sa.id DESC";
+                  GROUP BY sa.scormid, sa.userid
+                  ORDER BY MAX(sa.id) DESC";
             $pairs = $DB->get_recordset_sql($sql, [], 0, $limit * 3);
             foreach ($pairs as $pair) {
                 if ($queued >= $limit) {
@@ -79,10 +92,11 @@ final class scorm_paper_bridge {
             }
             $pairs->close();
         } else if ($dbman->table_exists('scorm_scoes_track')) {
-            $sql = "SELECT DISTINCT st.scormid, st.userid
+            $sql = "SELECT st.scormid, st.userid
                       FROM {scorm_scoes_track} st
                      WHERE st.element IN ('cmi.suspend_data', 'cmi.core.lesson_status', 'cmi.core.lesson_location')
-                  ORDER BY st.id DESC";
+                  GROUP BY st.scormid, st.userid
+                  ORDER BY MAX(st.id) DESC";
             $pairs = $DB->get_recordset_sql($sql, [], 0, $limit * 3);
             foreach ($pairs as $pair) {
                 if ($queued >= $limit) {

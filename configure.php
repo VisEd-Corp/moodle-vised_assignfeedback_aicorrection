@@ -34,10 +34,16 @@ use assignfeedback_aicorrection\queue_manager;
 
 require_login();
 
-$cmid = optional_param('id', 0, PARAM_INT);
-if ($cmid <= 0) {
-    $cmid = activity_pages::default_accessible_cmid((int) $USER->id);
+$requestedcmid = optional_param('id', 0, PARAM_INT);
+$missingnotice = false;
+$cm = null;
+if ($requestedcmid > 0) {
+    $cm = get_coursemodule_from_id('assign', $requestedcmid, 0, false, IGNORE_MISSING);
+    if (!$cm) {
+        $missingnotice = true;
+    }
 }
+$cmid = $cm ? (int) $cm->id : activity_pages::default_accessible_cmid((int) $USER->id);
 
 if ($cmid <= 0) {
     $PAGE->set_context(context_system::instance());
@@ -47,15 +53,29 @@ if ($cmid <= 0) {
     $PAGE->set_heading(get_string('pluginname', helper::COMPONENT));
     echo $OUTPUT->header();
     echo activity_pages::tabs(0, 'configuration');
+    if ($missingnotice) {
+        echo $OUTPUT->notification(get_string('missingassignment', helper::COMPONENT), 'warning', false);
+    }
     echo $OUTPUT->notification(get_string('noaccessibleassignments', helper::COMPONENT), 'warning', false);
     echo $OUTPUT->footer();
     exit;
 }
 
-$cm = get_coursemodule_from_id('assign', $cmid, 0, false, MUST_EXIST);
+if (!$cm) {
+    $cm = get_coursemodule_from_id('assign', $cmid, 0, false, MUST_EXIST);
+}
 $course = get_course($cm->course);
 $context = context_module::instance($cm->id);
-$assignment = $DB->get_record('assign', ['id' => $cm->instance], '*', MUST_EXIST);
+$assignment = $DB->get_record('assign', ['id' => $cm->instance], '*', IGNORE_MISSING);
+if (!$assignment) {
+    $fallbackcmid = activity_pages::default_accessible_cmid((int) $USER->id);
+    redirect(
+        new moodle_url('/mod/assign/feedback/aicorrection/configure.php', $fallbackcmid > 0 && $fallbackcmid !== $cmid ? ['id' => $fallbackcmid] : []),
+        get_string('missingassignment', helper::COMPONENT),
+        null,
+        \core\output\notification::NOTIFY_WARNING
+    );
+}
 
 require_login($course, false, $cm);
 require_capability('mod/assign:grade', $context);
@@ -103,7 +123,7 @@ $setpluginconfig = static function(int $assignid, string $name, string $value) u
 };
 
 $formerrors = [];
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && confirm_sesskey()) {
+if (data_submitted() && confirm_sesskey()) {
     $enabled = optional_param('enabled', 0, PARAM_BOOL) ? '1' : '0';
     $mode = optional_param('mode', 'supervised', PARAM_ALPHA);
     if (!in_array($mode, ['supervised', 'autocorrected'], true)) {
@@ -111,16 +131,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && confirm_sesskey()) {
     }
     $retryworkflow = optional_param('retryworkflow', 0, PARAM_BOOL) ? '1' : '0';
 
+    $defaultpts = evaluation_config::default_item_points();
     $formdata = (object) [
         'assignfeedback_aicorrection_promptmode' => optional_param('promptmode', 'standard', PARAM_ALPHA),
         'assignfeedback_aicorrection_institution' => optional_param('institution', 'vised', PARAM_TEXT),
         'assignfeedback_aicorrection_additionalinstructions' => optional_param('additionalinstructions', '', PARAM_RAW),
-        'assignfeedback_aicorrection_points_title' => optional_param('points_title', 10, PARAM_FLOAT),
-        'assignfeedback_aicorrection_points_abstract' => optional_param('points_abstract', 10, PARAM_FLOAT),
-        'assignfeedback_aicorrection_points_introduction' => optional_param('points_introduction', 15, PARAM_FLOAT),
-        'assignfeedback_aicorrection_points_development' => optional_param('points_development', 40, PARAM_FLOAT),
-        'assignfeedback_aicorrection_points_conclusion' => optional_param('points_conclusion', 15, PARAM_FLOAT),
-        'assignfeedback_aicorrection_points_references' => optional_param('points_references', 10, PARAM_FLOAT),
+        'assignfeedback_aicorrection_points_title' => optional_param('points_title', $defaultpts['Title'], PARAM_FLOAT),
+        'assignfeedback_aicorrection_points_abstract' => optional_param('points_abstract', $defaultpts['Abstract'], PARAM_FLOAT),
+        'assignfeedback_aicorrection_points_introduction' => optional_param('points_introduction', $defaultpts['Introduction'], PARAM_FLOAT),
+        'assignfeedback_aicorrection_points_development' => optional_param('points_development', $defaultpts['Development and Analysis'], PARAM_FLOAT),
+        'assignfeedback_aicorrection_points_conclusion' => optional_param('points_conclusion', $defaultpts['Conclusion'], PARAM_FLOAT),
+        'assignfeedback_aicorrection_points_references' => optional_param('points_references', $defaultpts['References'], PARAM_FLOAT),
         'assignfeedback_aicorrection_projecttype' => optional_param('projecttype', '', PARAM_TEXT),
         'assignfeedback_aicorrection_evaluationobjective' => optional_param('evaluationobjective', '', PARAM_RAW),
         'assignfeedback_aicorrection_correctioninstructions' => optional_param('correctioninstructions', '', PARAM_RAW),
@@ -169,7 +190,7 @@ $enabled = (string) $getpluginconfig((int) $assignment->id, 'enabled', (string) 
 $mode = (string) $getpluginconfig(
     (int) $assignment->id,
     'mode',
-    (string) (get_config(helper::COMPONENT, 'defaultpublicationmode') ?: 'supervised')
+    helper::default_publication_mode()
 );
 $retryworkflow = (string) $getpluginconfig((int) $assignment->id, 'retryworkflow', '1');
 $evaluationconfig = evaluation_config::for_assignment((int) $assignment->id);
@@ -178,13 +199,17 @@ $itempoints = $evaluationconfig['item_points'] ?? [];
 
 echo $OUTPUT->header();
 echo activity_pages::tabs($cmid, 'configuration');
+if ($missingnotice) {
+    echo $OUTPUT->notification(get_string('missingassignment', helper::COMPONENT), 'warning', false);
+}
 echo activity_pages::assignment_selector($cmid, '/mod/assign/feedback/aicorrection/configure.php', false);
+echo $OUTPUT->notification(get_string('configindividualnotice', helper::COMPONENT), 'info', false);
 
 if (!empty($formerrors)) {
     echo $OUTPUT->notification(implode('<br>', array_map('s', $formerrors)), 'error', false);
 }
 ?>
-<div class="aic-queue-card p-4">
+<div class="assignfeedback-aicorrection-queue-card p-4">
     <h3 class="h5 mb-3"><?php echo s(format_string($course->shortname . ' — ' . $assignment->name)); ?></h3>
     <p class="text-muted small mb-4"><?php echo s(get_string('submissionrequirements_desc', helper::COMPONENT)); ?></p>
 
@@ -238,7 +263,7 @@ if (!empty($formerrors)) {
         </div>
 
         <!-- Standard Prompt Configuration -->
-        <div id="aic-standard-section" style="<?php echo $promptmode === 'custom' ? 'display:none;' : ''; ?>">
+        <div id="assignfeedback-aicorrection-standard-section" style="<?php echo $promptmode === 'custom' ? 'display:none;' : ''; ?>">
             <hr class="my-4">
             <h4 class="h6 fw-bold mb-3"><?php echo s(get_string('promptmode_standard', helper::COMPONENT)); ?></h4>
 
@@ -273,7 +298,7 @@ if (!empty($formerrors)) {
         </div>
 
         <!-- Custom Prompt Configuration -->
-        <div id="aic-custom-section" style="<?php echo $promptmode === 'custom' ? '' : 'display:none;'; ?>">
+        <div id="assignfeedback-aicorrection-custom-section" style="<?php echo $promptmode === 'custom' ? '' : 'display:none;'; ?>">
             <hr class="my-4">
             <h4 class="h6 fw-bold mb-3"><?php echo s(get_string('promptmode_custom', helper::COMPONENT)); ?></h4>
 
@@ -294,7 +319,7 @@ if (!empty($formerrors)) {
             </div>
 
             <div class="mb-3">
-                <label class="form-label fw-semibold" for="aic_rubricjson"><?php echo s(get_string('rubric', helper::COMPONENT)); ?> (JSON)</label>
+                <label class="form-label fw-semibold" for="aic_rubricjson"><?php echo s(get_string('rubricjsonlabel', helper::COMPONENT)); ?></label>
                 <textarea id="aic_rubricjson" name="rubricjson" class="form-control font-monospace" rows="6"><?php
                     echo s((string) json_encode(
                         $evaluationconfig['rubric'] ?? [],
@@ -313,8 +338,8 @@ if (!empty($formerrors)) {
 <script>
 (function() {
     const modeSel = document.getElementById('aic_promptmode');
-    const stdSec = document.getElementById('aic-standard-section');
-    const cstSec = document.getElementById('aic-custom-section');
+    const stdSec = document.getElementById('assignfeedback-aicorrection-standard-section');
+    const cstSec = document.getElementById('assignfeedback-aicorrection-custom-section');
     if (modeSel && stdSec && cstSec) {
         modeSel.addEventListener('change', () => {
             if (modeSel.value === 'custom') {
