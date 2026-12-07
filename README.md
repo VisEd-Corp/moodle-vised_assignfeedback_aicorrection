@@ -1,307 +1,117 @@
-# AI Correction — `assignfeedback_aicorrection`
+# VisEd AI Correction (`assignfeedback_aicorrection`)
 
-A feedback subplugin for `mod_assign`. When a student submits a PDF to an
-assignment, it sends the file to the VisEd AI correction service, receives the
-score and written feedback over a signed webhook, and — in Autocorrected mode —
-publishes the grade.
+A Moodle assignment feedback subplugin (`mod_assign`) that sends submitted PDF documents to the external **VisEd `ai-correction`** service, tracks live processing state, receives HMAC-signed grading callbacks, and supports both teacher-reviewed publication (**Supervised** mode) and automated publication (**Autocorrected** mode).
 
-The plugin does the plumbing. The grading itself happens in the service.
+> **Note:** This plugin handles Moodle integration, queueing, signed file/webhook exchange, review workflows, and operational observability. AI document parsing and rubric evaluation are performed by the external `ai-correction` service.
 
-## Requirements
+---
 
-| | |
+## Features & Workspace Tabs
+
+- **VisEd AI Correction queue status (`queue.php`):** Live auto-refreshing monitor showing KPI badges, column filtering/sorting, progress bars, modal grade/feedback inspection, and batch actions (*Send to AI*, *Publish grades*, *Reset*).
+- **Assignment configuration (`configure.php`):** Per-assignment toggle, publication mode (*Supervised* / *Autocorrected*), retry workflow management, and *Standard* or *Custom* weighted rubric editor.
+- **Simulate correction (`simulate.php`):** Teacher-only sandbox that sends a sample PDF using the assignment's saved prompt configuration without creating student grades or affecting course completion.
+- **Logs (`logs.php`):** Sanitised operational timeline with worker/recovery heartbeats, filters (level, operation, student, Job ID, period), and JSON/CSV export.
+- **Service settings (`service_settings.php`):** Site-administrator settings for the external service URL, credentials, webhook HMAC secret/tolerance, reconciliation windows, and log retention.
+
+---
+
+## Compatibility & Requirements
+
+| Component | Supported / Required |
 |---|---|
-| Moodle | **5.2** or later (`requires = 2026042000`, the 5.2 branching date) |
-| PHP | **8.0** or later |
-| Service | must expose the **v2 contract** — see below |
+| **Moodle** | 5.2 – 5.3+ (`requires = 2026042000`) |
+| **PHP** | 8.2 – 8.4 |
+| **Databases** | MariaDB / MySQL and PostgreSQL |
+| **External service** | VisEd `ai-correction` v2 API (`POST /api/v1/correction`, `POST /api/v1/correction/simulate`) |
 
-The service side is not optional. This plugin sends `attempt_id` /
-`assignment_id`, declares `assignment_kind`, reads `grade_100` from the webhook
-root, and requires an HMAC signature on every delivery. A service without those
-will reject the submission with 422 and have its callbacks rejected with 401.
-Check before installing:
+### Network & Cron Prerequisites
 
-```bash
-curl -s https://YOUR_SERVICE/openapi.json \
-  | python3 -c 'import json,sys; p=json.load(sys.stdin)["components"]["schemas"]["CorrectionRequest"]["properties"]; print({k: k in p for k in ("attempt_id","assignment_id","assignment_kind")})'
-```
+1. **Moodle site cron must run regularly:** Installing the plugin registers the scheduled tasks `process_correction_queue` (every minute), `reconcile_corrections` (every 15 minutes), and `cleanup_logs` (daily). An optional dedicated 30-second CLI worker is provided at `cli/correction_worker.php`.
+2. **Outbound HTTP:** Moodle must reach the configured `serviceurl`.
+3. **Inbound HTTP:** The `ai-correction` service must reach:
+   - `{wwwroot}/mod/assign/feedback/aicorrection/file.php` (signed PDF download)
+   - `{wwwroot}/mod/assign/feedback/aicorrection/webhook.php` (HMAC-signed grading callback)
+   - `{wwwroot}/mod/assign/feedback/aicorrection/simulation_file.php` and `simulation_webhook.php` (simulation flow)
 
-All three must be `True`.
+---
 
-### Three environment requirements
+## Installation
 
-These are what make the plugin work or silently do nothing:
-
-1. **A queue worker must be running.** The preferred option is Moodle's global
-   cron. A submission only *queues* an ad hoc task, so with no worker nothing is
-   ever sent. The plugin also ships a dedicated fallback worker; see below.
-2. **Moodle must reach the service** (outbound HTTP).
-3. **The service must reach Moodle** (inbound HTTP), specifically
-   `{wwwroot}/mod/assign/feedback/aicorrection/file.php` — where it downloads
-   the PDF — and `.../webhook.php`, where it posts the result. Both live outside
-   `/webservice/`, so a WAF rule blocking that prefix does not affect them.
-
-## Install
-
-The directory inside Moodle **must** be named `aicorrection`. The component is
-`assignfeedback_aicorrection` — type `assignfeedback`, name `aicorrection` — and
-Moodle resolves the path from the name alone.
-
-```
-public/mod/assign/feedback/aicorrection/     # Moodle 5.x, docroot is public/
-```
-
-Baked into an image:
-
-```dockerfile
-COPY plugins/assignfeedback/aicorrection/ /var/www/html/public/mod/assign/feedback/aicorrection/
-```
-
-Or by hand:
+The plugin directory **must** be named `aicorrection` inside `mod/assign/feedback/` (under `public/` in Moodle 5.x):
 
 ```bash
-git clone https://github.com/VisEd-Corp/vised-moodle-aicorrection.git \
+git clone https://github.com/VisEd-Corp/moodle-vised_assignfeedback_aicorrection.git \
   /var/www/html/public/mod/assign/feedback/aicorrection
-```
-
-Then:
-
-```bash
 php admin/cli/upgrade.php --non-interactive
 php admin/cli/purge_caches.php
 ```
 
-### Queue worker
+Alternatively, install the release ZIP package via *Site administration → Plugins → Install plugins* as plugin type **Assignment feedback plugin (`assignfeedback`)**.
 
-The standard and recommended deployment is Moodle's global cron, because every
-Moodle component depends on it:
+---
 
-```bash
-php admin/cli/cron.php --keep-alive=60
-```
+## Configuration & Reviewer Evaluation
 
-If the environment does not provide a continuously running global cron, the
-plugin includes a dedicated worker that processes only AI correction submission
-tasks. Its default 30-second interval performs two small queue checks per minute
-while idle and does not create overlapping workers:
+Configure site defaults at *Site administration → Plugins → Assignment feedback → VisEd AI Correction* or via the **Service settings** tab:
 
-```bash
-php public/mod/assign/feedback/aicorrection/cli/correction_worker.php --interval=30
-```
-
-The worker checks the queue immediately when it starts and then every 30
-seconds. It does not send an HTTP request to the AI service while the queue is
-empty. The interval may be set from 10 to 3600 seconds, but 30 seconds is the
-recommended balance between response time and database load. A Moodle lock
-allows only one copy of this worker to run at a time, so an accidental duplicate
-exits without processing the same correction twice.
-
-Run the command from the Moodle root. For example, in PowerShell on Windows:
-
-```powershell
-Set-Location "C:\path\to\moodle"
-php .\public\mod\assign\feedback\aicorrection\cli\correction_worker.php --interval=30
-```
-
-Keep the process alive with the environment's service manager and configure it
-to restart after a failure or reboot. On Linux, use systemd or Supervisor; on
-Windows, use Task Scheduler; in a container deployment, define a dedicated
-long-running service in Docker Compose. The command must run as the same
-operating-system user as Moodle and from the Moodle root.
-
-Installing or upgrading a Moodle plugin cannot create an operating-system
-service by itself. Therefore, installing this plugin provides the worker but
-does not automatically keep it running. The dedicated worker is also not a
-replacement for Moodle's global cron: reconciliation and tasks belonging to
-Moodle core or other plugins still require `admin/cli/cron.php`.
-
-For diagnostics or a one-shot local run:
-
-```bash
-php public/mod/assign/feedback/aicorrection/cli/correction_worker.php --once
-```
-
-## Configure
-
-*Site administration → Plugins → Assignment feedback → AI correction*
-
-| Setting | Value |
+| Setting | Description |
 |---|---|
-| `serviceurl` | Service base URL, no trailing slash. Inside Docker, use the container hostname — never `localhost`, which resolves to the service's own container. |
-| `serviceusername` | `lms_service` |
-| `servicepassword` | The service's `LMS_PASSWORD` |
-| `webhooksecret` | The service's `WEBHOOK_SECRET`, **byte-identical**. A mismatch means every delivery is rejected with 401. |
-| `webhooktolerance` | `300`, matching the service's `WEBHOOK_SIGNATURE_TOLERANCE_SECONDS` |
+| `serviceurl` | Base URL of the `ai-correction` service without trailing slash |
+| `serviceusername` | Service account username (or Moodle Marketplace reviewer username) |
+| `servicepassword` | Password used to obtain a bearer JWT from `/auth/token` |
+| `webhooksecret` | Byte-identical HMAC-SHA256 shared secret for webhook verification |
+| `webhooktolerance` | Replay protection window in seconds (default `300`) |
 
-The same page also defines the defaults used by newly created assignments:
-whether AI correction starts enabled, the publication mode, the prompt mode,
-and the institution name. Existing assignments keep their own saved values.
+### Evaluation Sandbox (Reviewers)
 
-The tolerance is a replay window compared against a signed timestamp. If the two
-clocks drift apart by more than that, every delivery reads as a replay and is
-refused. Check with `timedatectl` if unexplained 401s appear.
+Moodle Marketplace reviewers receive an isolated secondary client account on `ai-correction` provisioned via `scripts/manage_clients.py` with its own isolated `webhook_secret`, optional dedicated Gemini API key, and a default evaluation quota (10 corrections).
 
-### Per assignment
+### Per-Assignment Settings
 
-In the assignment settings:
+- **Submission types:** File submissions, accepted type `.pdf`, max 1 file, max size 10 MB.
+- **Grade:** Numeric scale (0–100 recommended).
+- **Feedback types:** Enable **VisEd AI Correction** and select *Supervised* (teacher review before publication) or *Autocorrected* (automatic gradebook publication).
 
-- **Submission types** → File submissions, accepted types `.pdf`, maximum 1 file, maximum size 10 MB.
-  The plugin looks for exactly one PDF in the submission area and refuses files
-  above 10 MB. The Moodle site and course upload limits must also be at least
-  10 MB for this option to be available in the assignment form.
-- **Grade** → a numeric maximum. A scale or "no grade" makes the plugin skip
-  publishing, because mapping a percentage onto an arbitrary scale would invent
-  a meaning the service never sent.
-- **Grading method** → use **Simple direct grading**. The custom rubric described
-  below configures the AI prompt; it is not a Moodle advanced-grading rubric and
-  does not populate Moodle rubric cells.
-- **Feedback** → enable **AI correction** and pick a mode:
-  - **Autocorrected** — the score and feedback are published with no human gate
-  - **Supervised** (default) — the result is held for a teacher to review
-- Keep **Manage retry workflow automatically** enabled unless the course manages
-  attempts itself. The plugin then sets the assignment to manual reopening with
-  unlimited attempts, which supports both closing a reviewed submission and
-  giving the student another attempt.
+---
 
-The student is always told the assessment was machine-produced, and whether a
-human reviewed it.
+## External Service, Privacy & GDPR Compliance
 
-### Prompt configuration
+This plugin implements Moodle's Privacy API (`\assignfeedback_aicorrection\privacy\provider`) for data discovery, export, and deletion across all plugin tables and files:
 
-The prompt configuration is saved per assignment and frozen when the student
-submits. Editing the assignment later does not change a correction that is
-already queued or running.
+- `assignfeedback_aicorrection` (stored AI grades, feedback HTML, item breakdowns, and teacher review metadata)
+- `assignfeedback_aicorrection_sim` and `core_files` area `simulation` (teacher simulation runs and sample PDFs)
+- `assignfeedback_aicorrection_log` (sanitised operational audit events; secrets, tokens, cookies, and file URLs are redacted before storage)
+- **External transmission (`aicorrectionservice`):** Discloses transmission of `fileurl`, `studentname`, `studentid`, and `studentemail` to the configured `ai-correction` service, which anonymises PII prior to LLM inference.
 
-- **Standard correction** uses the service's standard academic-paper prompt.
-  Teachers can set the institution name, additional instructions, and the point
-  distribution for Title, Abstract, Introduction, Development and Analysis,
-  Conclusion, and References. Section points must total 100.
-- **Custom correction** lets the teacher set the project type, evaluation
-  objective, correction instructions, and a rubric of up to 20 criteria. Each
-  criterion has a stable ID, name, description, and weight. Criterion weights
-  must total 100%.
+Students are always shown an explicit disclosure indicating that the assessment was generated by artificial intelligence (and whether a teacher reviewed it).
 
-The exact configuration and its hash are stored with the attempt so a teacher
-can audit which instructions produced a result.
+---
 
-### Teacher review and student retries
+## Database Schema
 
-In Supervised mode, the AI result reaches `completed` but remains private until
-a user with `mod/assign:grade` reviews it:
+All plugin tables use Moodle's Frankenstyle prefix (`assignfeedback_aicorrection*`) within Moodle 5.2+ XMLDB identifier rules:
 
-1. Open the assignment and select **View all submissions**.
-2. Select the correct student and choose **Grade**.
-3. Review the score, feedback, and per-criterion breakdown in the **AI
-   correction** panel.
-4. Choose one of the plugin actions:
-   - **Publish grade and close assessment** publishes the reviewed result and
-     locks the submission. Moodle then hides **Edit submission** and **Remove
-     submission** for that student.
-   - **Publish feedback and allow another attempt** publishes the current
-     feedback but leaves the workflow open by creating another Moodle attempt.
+- `assignfeedback_aicorrection` — primary grade/feedback storage
+- `assignfeedback_aicorrection_sim` — isolated teacher simulation runs
+- `assignfeedback_aicorrection_log` — sanitised operational audit timeline
 
-The large user name in Moodle's grading screen is the person being evaluated,
-not the signed-in account. Use separate accounts in tests and production:
+---
 
-- an administrator manages the Moodle installation;
-- a teacher creates assignments and reviews results;
-- a student submits work and cannot edit grades.
-
-Site administrators can both submit and grade, so using the administrator as a
-student can make the workflow appear to grant student grading access when it
-does not. This plugin never assigns roles or grants `mod/assign:grade`.
-
-If a student removes an open submission, the plugin invalidates its AI result
-and clears the old grade. Saving a replacement PDF queues a new correction,
-shows the pending state immediately, and associates the new result with the
-replacement submission. A published-and-closed submission cannot be removed or
-edited unless a teacher reopens it through Moodle's attempt workflow.
-
-## How it works
-
-```
-student submits  →  submission event  →  pending state  →  ad hoc task (queue worker)
-                                                        │
-                                    POST /api/v1/correction
-                                                        │
-                              service downloads the PDF from file.php
-                                                        │
-                     POST webhook.php, HMAC-signed over the raw body
-                                                        │
-                    score stored  →  automatic publication (Autocorrected)
-                                 └→  teacher review (Supervised)
-```
-
-Submission is idempotent per attempt on the service side: a repeated send
-returns the original `job_id` with `status: "duplicate"` and does not produce a
-second correction.
-
-### What this plugin does not decide
-
-It stores and displays the Score the service returns for one attempt. It does
-not decide pass/fail, Letter Grade, or GPA — those come from the Program's Grade
-Range. It does apply one combination rule: when an assignment allows several
-attempts, the **best** Score among them is what reaches the gradebook, because
-`mod_assign` on its own sends the most recent one.
-
-## Recovering a lost result
-
-A correction reaches its grade over a webhook, so a delivery lost for good would
-otherwise leave the row at `awaitingcorrection` forever. The scheduled task
-**Recover corrections whose result never arrived** watches for that, every
-fifteen minutes.
-
-It does not read the result and apply it. `GET /api/v1/correction/{job_id}`
-returns the service's internal task dict, where the grade still sits inside
-`analysis_data` and no `schema_version` is set — reading it would mean
-reimplementing the promotion the service does when it builds a webhook payload.
-Instead the task asks the service to **send the webhook again**, so the service
-formats and signs it and `webhook.php` applies it through the same verified path
-as a first delivery.
-
-Three settings bound it:
-
-| Setting | Default | What it decides |
-|---|---|---|
-| Grace period | 15 min | How long a correction is left alone. Below the time a correction normally takes, the task would chase results still on their way. |
-| Maximum redelivery requests | 8 | After this many asks with nothing arriving, the correction is marked failed. Hitting it usually means the service cannot reach this site. |
-| Give up after | 24 h | For a job the service never finished at all, where there is no result to ask for and so no request is ever spent. |
-
-Being marked failed is not final: the webhook handler matches on `job_id` and
-ignores the current status, so a delivery that shows up later still lands. What
-it buys is visibility — a correction pending forever looks like nothing
-happening, while a failed one carries a reason.
-
-Short-lived provider failures such as HTTP 503, temporary unavailability, high
-demand, or timeouts are requeued automatically with bounded exponential backoff
-(30, 60, 120 seconds, capped at 300 seconds). Permanent failures remain visible
-to the teacher instead of retrying forever.
-
-The task needs site cron to be running, like the submission it recovers.
-
-## Known limitations
-
-**The best-score rule applies to Autocorrected only.** In Supervised mode the
-teacher writes the grade through `mod_assign`'s own form, and the plugin is not
-in that path — so the gradebook follows the last publication rather than the
-best attempt. Overriding a teacher's grade silently would be worse than the
-inconsistency.
-
-**The HTTP client bypasses Moodle's cURL host blocklist.** `service_client` uses
-`new curl(['ignoresecurity' => true])`, which is needed when the service sits on
-a private address or a non-standard port. It means `curlsecurityblockedhosts`
-does not protect this call path.
-
-## Tests
+## Automated Tests
 
 ```bash
 php admin/tool/phpunit/cli/init.php
 vendor/bin/phpunit --testsuite assignfeedback_aicorrection_testsuite
 ```
 
-`init.php` needs `$CFG->phpunit_prefix` and `$CFG->phpunit_dataroot` in
-`config.php`; the Moodle installer does not write them.
+---
+
+## Source Code, Bug Tracker & Support
+
+- **Source repository:** https://github.com/VisEd-Corp/moodle-vised_assignfeedback_aicorrection
+- **Bug tracker:** https://github.com/VisEd-Corp/moodle-vised_assignfeedback_aicorrection/issues
 
 ## License
 
-GPL v3 or later. See [LICENSE](LICENSE).
+GNU General Public License v3 or later ([LICENSE](LICENSE)).

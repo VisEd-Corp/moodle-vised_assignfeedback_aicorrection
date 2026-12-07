@@ -30,7 +30,11 @@ $settings->add(new admin_setting_configcheckbox(
     new lang_string('default_help', 'assignfeedback_aicorrection'),
     0
 ));
-
+$settings->add(new admin_setting_heading(
+    'assignfeedback_aicorrection/console_tabs',
+    '',
+    \assignfeedback_aicorrection\activity_pages::tabs(0, 'settings')
+));
 $settings->add(new admin_setting_configselect(
     'assignfeedback_aicorrection/defaultpublicationmode',
     new lang_string('defaultpublicationmode', 'assignfeedback_aicorrection'),
@@ -41,7 +45,6 @@ $settings->add(new admin_setting_configselect(
         'autocorrected' => new lang_string('mode_autocorrected', 'assignfeedback_aicorrection'),
     ]
 ));
-
 $settings->add(new admin_setting_configselect(
     'assignfeedback_aicorrection/defaultpromptmode',
     new lang_string('defaultpromptmode', 'assignfeedback_aicorrection'),
@@ -52,7 +55,6 @@ $settings->add(new admin_setting_configselect(
         'custom' => new lang_string('promptmode_custom', 'assignfeedback_aicorrection'),
     ]
 ));
-
 $settings->add(new admin_setting_configtext(
     'assignfeedback_aicorrection/defaultinstitution',
     new lang_string('defaultinstitution', 'assignfeedback_aicorrection'),
@@ -60,7 +62,6 @@ $settings->add(new admin_setting_configtext(
     'vised',
     PARAM_TEXT
 ));
-
 // Kept configurable rather than derived, because the service moves: it runs on
 // a workstation during development and on a server later, and in Docker it is
 // reached by container hostname rather than localhost.
@@ -128,4 +129,25 @@ $settings->add(new admin_setting_configduration(
     new lang_string('reconcilemaxage', 'assignfeedback_aicorrection'),
     new lang_string('reconcilemaxage_desc', 'assignfeedback_aicorrection'),
     DAYSECS
+));
+// Operational logs are intentionally bounded. Errors remain longer because
+// they are the records most likely to be needed in a delayed support request.
+$settings->add(new admin_setting_heading(
+    'assignfeedback_aicorrection/logsettings',
+    new lang_string('logsettings', 'assignfeedback_aicorrection'),
+    new lang_string('logsettings_desc', 'assignfeedback_aicorrection')
+));
+$settings->add(new admin_setting_configtext(
+    'assignfeedback_aicorrection/logretentiondays',
+    new lang_string('logretentiondays', 'assignfeedback_aicorrection'),
+    new lang_string('logretentiondays_desc', 'assignfeedback_aicorrection'),
+    30,
+    PARAM_INT
+));
+$settings->add(new admin_setting_configtext(
+    'assignfeedback_aicorrection/errorlogretentiondays',
+    new lang_string('errorlogretentiondays', 'assignfeedback_aicorrection'),
+    new lang_string('errorlogretentiondays_desc', 'assignfeedback_aicorrection'),
+    90,
+    PARAM_INT
 ));

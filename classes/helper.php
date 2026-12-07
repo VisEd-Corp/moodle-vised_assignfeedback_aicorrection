@@ -30,7 +30,6 @@ defined('MOODLE_INTERNAL') || die();
  * Configuration and lookup helpers used by the observer, task and webhook.
  */
 class helper {
-
     /** Plugin component name. */
     public const COMPONENT = 'assignfeedback_aicorrection';
 
@@ -105,10 +104,19 @@ class helper {
     }
 
     /**
+     * Site-wide default publication mode for AI correction.
+     *
+     * @return string
+     */
+    public static function default_publication_mode(): string {
+        $mode = (string) get_config(self::COMPONENT, 'defaultpublicationmode');
+        return $mode === self::MODE_AUTO ? self::MODE_AUTO : self::MODE_SUPERVISED;
+    }
+
+    /**
      * Publication mode configured on an assignment.
      *
-     * Defaults to supervised: publishing an AI grade with no human gate should
-     * be a deliberate choice, not what happens when nothing was chosen.
+     * Falls back to the configured site default when no per-assignment override exists.
      *
      * @param int $assignmentid
      * @return string
@@ -128,7 +136,7 @@ class helper {
             IGNORE_MISSING
         );
 
-        return $mode ?: self::MODE_SUPERVISED;
+        return $mode ?: self::default_publication_mode();
     }
 
     /**
@@ -238,6 +246,23 @@ class helper {
         foreach ($files as $file) {
             if (strtolower(pathinfo($file->get_filename(), PATHINFO_EXTENSION)) === 'pdf') {
                 return $file;
+            }
+        }
+
+        // Also support assignsubmission_onlinetext by synthesizing a PDF on demand.
+        global $DB;
+        if ($DB->get_manager()->table_exists('assignsubmission_onlinetext')) {
+            $ot = $DB->get_record('assignsubmission_onlinetext', ['submission' => $submission->id], '*', IGNORE_MISSING);
+            if ($ot && trim(strip_tags((string) $ot->onlinetext)) !== '') {
+                $pdfbytes = scorm_paper_bridge::build_onlinetext_pdf($submission, (string) $ot->onlinetext);
+                return $fs->create_file_from_string([
+                    'contextid' => $context->id,
+                    'component' => 'assignsubmission_file',
+                    'filearea' => 'submission_files',
+                    'itemid' => (int) $submission->id,
+                    'filepath' => '/',
+                    'filename' => 'onlinetext_submission_' . (int) $submission->id . '.pdf',
+                ], $pdfbytes);
             }
         }
 

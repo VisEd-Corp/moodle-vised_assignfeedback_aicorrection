@@ -43,7 +43,6 @@ define('ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED', 'supervised');
  * Attempts. The service is explicit about this and never sends those fields.
  */
 class assign_feedback_aicorrection extends assign_feedback_plugin {
-
     /**
      * Get the name of the plugin, as shown in the UI.
      *
@@ -79,6 +78,23 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
         $evaluationconfig = $assignmentid > 0
             ? \assignfeedback_aicorrection\evaluation_config::for_assignment($assignmentid)
             : \assignfeedback_aicorrection\evaluation_config::defaults();
+
+        if ($assignmentid > 0) {
+            $mform->addElement(
+                'static',
+                'assignfeedback_aicorrection_tabs',
+                '',
+                \assignfeedback_aicorrection\activity_pages::tabs(
+                    (int) $this->assignment->get_course_module()->id,
+                    'configuration'
+                )
+            );
+            $mform->hideIf(
+                'assignfeedback_aicorrection_tabs',
+                'assignfeedback_aicorrection_enabled',
+                'notchecked'
+            );
+        }
 
         $options = [
             ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED =>
@@ -204,8 +220,8 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
         );
 
         $pointelements = [];
-        foreach (\assignfeedback_aicorrection\evaluation_config::standard_section_fields()
-                as $field => $canonical) {
+        $sectionfields = \assignfeedback_aicorrection\evaluation_config::standard_section_fields();
+        foreach ($sectionfields as $field => $canonical) {
             $name = 'assignfeedback_aicorrection_points_' . $field;
             $pointelements[] = $mform->createElement(
                 'text',
@@ -364,9 +380,11 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
         // When selected, make Moodle's native attempt workflow match the two
         // review actions exposed by this plugin. The teacher can opt out and
         // manage these core settings manually.
-        if (!empty($data->assignfeedback_aicorrection_enabled)
-                && $retryworkflow
-                && $this->assignment->has_instance()) {
+        if (
+            !empty($data->assignfeedback_aicorrection_enabled)
+            && $retryworkflow
+            && $this->assignment->has_instance()
+        ) {
             $instance = $this->assignment->get_instance();
             $DB->update_record('assign', (object) [
                 'id' => $instance->id,
@@ -448,9 +466,11 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
 
         // A supervised result is private until a teacher explicitly publishes
         // it. Teachers still get the status and full review surface.
-        if (!$isteacher
-                && $correction->status === 'completed'
-                && $this->publication_mode() === ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED) {
+        if (
+            !$isteacher
+            && $correction->status === 'completed'
+            && $this->publication_mode() === ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED
+        ) {
             $showviewlink = false;
             return html_writer::span(
                 get_string('status_awaitingreview', 'assignfeedback_aicorrection'),
@@ -497,9 +517,11 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
         }
 
         $isteacher = has_capability('mod/assign:grade', $this->assignment->get_context());
-        if (!$isteacher
-                && $correction->status === 'completed'
-                && $this->publication_mode() === ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED) {
+        if (
+            !$isteacher
+            && $correction->status === 'completed'
+            && $this->publication_mode() === ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED
+        ) {
             return html_writer::div(
                 get_string('awaitingreviewstudent', 'assignfeedback_aicorrection'),
                 'alert alert-info'
@@ -511,7 +533,7 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
             (int) $grade->userid
         );
 
-        return $this->render_correction($correction, $counting, $isteacher);
+        return $this->render_correction($correction, $counting, $isteacher, (int) $grade->userid);
     }
 
     /**
@@ -546,11 +568,14 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
             'static',
             'assignfeedback_aicorrection_review',
             '',
-            $this->render_correction($correction, $counting, true)
+            $this->render_correction($correction, $counting, true, (int) $userid)
         );
 
-        if ($correction->status === 'completed'
-                && $this->publication_mode() === ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED) {
+        $hasreviewactions = $correction->status === 'completed'
+            && $this->publication_mode() === ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED;
+        $canrecorrect = in_array($correction->status, ['completed', 'published', 'failed'], true);
+
+        if ($hasreviewactions) {
             $mform->addElement(
                 'advcheckbox',
                 'assignfeedback_aicorrection_useaiscore',
@@ -568,36 +593,63 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
                 'assignfeedback_aicorrection_reviewactions',
                 '',
                 html_writer::div(
-                    html_writer::tag('button',
-                        get_string('publishreviewedbutton', 'assignfeedback_aicorrection'), [
+                    html_writer::tag(
+                        'button',
+                        get_string('publishreviewedbutton', 'assignfeedback_aicorrection'),
+                        [
                             'type' => 'button',
                             'class' => 'btn btn-primary',
                             'data-ai-review-action' => 'publish',
-                        ])
+                        ]
+                    )
                     . ' '
-                    . html_writer::tag('button',
-                        get_string('publishretrybutton', 'assignfeedback_aicorrection'), [
+                    . html_writer::tag(
+                        'button',
+                        get_string('publishretrybutton', 'assignfeedback_aicorrection'),
+                        [
                             'type' => 'button',
                             'class' => 'btn btn-outline-primary',
                             'data-ai-review-action' => 'retry',
-                        ]),
+                        ]
+                    ),
                     'd-flex flex-wrap gap-2'
                 )
             );
+        }
 
+        if ($canrecorrect) {
+            $mform->addElement(
+                'hidden',
+                'assignfeedback_aicorrection_recorrect',
+                0
+            );
+            $mform->setType('assignfeedback_aicorrection_recorrect', PARAM_BOOL);
+            $mform->addElement(
+                'static',
+                'assignfeedback_aicorrection_recorrectaction',
+                '',
+                html_writer::tag(
+                    'button',
+                    get_string('requestrecorrectionbutton', 'assignfeedback_aicorrection'),
+                    [
+                        'type' => 'button',
+                        'class' => 'btn btn-outline-secondary',
+                        'data-ai-review-action' => 'recorrect',
+                    ]
+                ) . html_writer::div(
+                    get_string('requestrecorrection_desc', 'assignfeedback_aicorrection'),
+                    'form-text text-muted mt-2'
+                )
+            );
+        }
+
+        if ($hasreviewactions || $canrecorrect) {
             $PAGE->requires->js_call_amd('assignfeedback_aicorrection/review', 'init', [[
                 'publishLabel' => get_string('publishreviewedbutton', 'assignfeedback_aicorrection'),
                 'retryLabel' => get_string('publishretrybutton', 'assignfeedback_aicorrection'),
+                'recorrectLabel' => get_string('requestrecorrectionbutton', 'assignfeedback_aicorrection'),
+                'confirmRecorrection' => get_string('confirmrecorrection', 'assignfeedback_aicorrection'),
             ]]);
-        }
-
-        if (in_array($correction->status, ['completed', 'published', 'failed'], true)) {
-            $mform->addElement(
-                'advcheckbox',
-                'assignfeedback_aicorrection_recorrect',
-                get_string('requestrecorrection', 'assignfeedback_aicorrection'),
-                get_string('requestrecorrection_desc', 'assignfeedback_aicorrection')
-            );
         }
 
         return true;
@@ -640,8 +692,7 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
             $reviewaction = 'publish';
         }
 
-        if (in_array($reviewaction, ['publish', 'retry'], true)
-                && $correction->grade100 !== null) {
+        if (in_array($reviewaction, ['publish', 'retry'], true) && $correction->grade100 !== null) {
             if (!empty($data->assignfeedback_aicorrection_useaiscore)) {
                 $maxgrade = (float) $this->assignment->get_instance()->grade;
                 if ($maxgrade > 0) {
@@ -663,11 +714,35 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
                 // mod_assign consumes this later in the same save request and
                 // creates the next attempt through its native workflow.
                 $data->addattempt = 1;
+                \assignfeedback_aicorrection\activity_logger::record(
+                    'retry_allowed',
+                    'The teacher published the feedback and allowed another attempt.',
+                    [
+                        'assignment' => (int) $grade->assignment,
+                        'userid' => (int) $grade->userid,
+                        'actorid' => (int) $USER->id,
+                        'gradeid' => (int) $grade->id,
+                        'attemptnumber' => (int) $grade->attemptnumber,
+                        'jobid' => (string) $correction->jobid,
+                    ]
+                );
             } else {
                 // Closing the assessment must also close the submission itself.
                 // This is Moodle's native lock, so the student UI hides Edit /
                 // Remove submission and direct requests are rejected as well.
                 $this->assignment->lock_submission((int) $grade->userid);
+                \assignfeedback_aicorrection\activity_logger::record(
+                    'review_published',
+                    'The teacher published the review and closed the assessment.',
+                    [
+                        'assignment' => (int) $grade->assignment,
+                        'userid' => (int) $grade->userid,
+                        'actorid' => (int) $USER->id,
+                        'gradeid' => (int) $grade->id,
+                        'attemptnumber' => (int) $grade->attemptnumber,
+                        'jobid' => (string) $correction->jobid,
+                    ]
+                );
             }
         }
 
@@ -702,6 +777,18 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
                     'reviewedat' => null,
                     'timemodified' => time(),
                 ]);
+                \assignfeedback_aicorrection\activity_logger::record(
+                    'recorrection_requested',
+                    'The teacher queued this attempt for a new AI correction.',
+                    [
+                        'assignment' => (int) $grade->assignment,
+                        'userid' => (int) $grade->userid,
+                        'actorid' => (int) $USER->id,
+                        'gradeid' => (int) $grade->id,
+                        'submissionid' => (int) $submission->id,
+                        'attemptnumber' => (int) $grade->attemptnumber,
+                    ]
+                );
             }
         }
 
@@ -755,9 +842,17 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
      */
     public function delete_instance() {
         global $DB;
+        $assignmentid = (int) $this->assignment->get_instance()->id;
         $DB->delete_records(
             'assignfeedback_aicorrection',
-            ['assignment' => $this->assignment->get_instance()->id]
+            ['assignment' => $assignmentid]
+        );
+        $DB->delete_records('assignfeedback_aicorrection_sim', ['assignment' => $assignmentid]);
+        $DB->delete_records('assignfeedback_aicorrection_log', ['assignment' => $assignmentid]);
+        get_file_storage()->delete_area_files(
+            $this->assignment->get_context()->id,
+            'assignfeedback_aicorrection',
+            \assignfeedback_aicorrection\simulation_manager::FILEAREA
         );
         return true;
     }
@@ -768,7 +863,7 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
      * @return string
      */
     private function publication_mode(): string {
-        return $this->get_config('mode') ?: ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED;
+        return $this->get_config('mode') ?: \assignfeedback_aicorrection\helper::default_publication_mode();
     }
 
     /**
@@ -777,10 +872,16 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
      * @param stdClass $correction
      * @param float|null $counting
      * @param bool $isteacher
+     * @param int $userid owner of the grade being displayed
      * @return string
      */
-    private function render_correction(stdClass $correction, ?float $counting, bool $isteacher): string {
-        global $OUTPUT;
+    private function render_correction(
+        stdClass $correction,
+        ?float $counting,
+        bool $isteacher,
+        int $userid = 0
+    ): string {
+        global $OUTPUT, $USER;
 
         $supervisedreview = $correction->status === 'completed'
             && $this->publication_mode() === ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED;
@@ -838,10 +939,44 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
             ? 'aidisclosure'
             : 'aidisclosuresupervised';
 
+        $retryworkflow = $this->get_config('retryworkflow');
+        $retryenabled = $retryworkflow === false || !empty($retryworkflow);
+        $canresubmit = !$isteacher
+            && $userid > 0
+            && (int) $USER->id === $userid
+            && $correction->status === 'published'
+            && $retryenabled
+            && has_capability('mod/assign:submit', $this->assignment->get_context())
+            && $this->assignment->submissions_open($userid);
+        $resubmiturl = $canresubmit
+            ? new moodle_url('/mod/assign/view.php', [
+                'id' => $this->assignment->get_course_module()->id,
+                'action' => 'editsubmission',
+            ])
+            : null;
+
+        $ispending = in_array($correction->status, ['queued', 'awaitingcorrection'], true);
+        $pollurl = '';
+        if ($ispending && $userid > 0) {
+            global $DB, $PAGE;
+            $attemptnumber = (int) ($DB->get_field('assign_grades', 'attemptnumber', ['id' => $correction->grade]) ?: 0);
+            $pollurl = (new moodle_url('/mod/assign/feedback/aicorrection/poll.php', [
+                'mode' => 'attempt',
+                'assignmentid' => (int) $correction->assignment,
+                'userid' => $userid,
+                'attemptnumber' => $attemptnumber,
+            ]))->out(false);
+            $PAGE->requires->js_call_amd('assignfeedback_aicorrection/poll', 'init', [[
+                'pollUrl' => $pollurl,
+                'intervalMs' => 4500,
+            ]]);
+        }
+
         return $OUTPUT->render_from_template('assignfeedback_aicorrection/correction', [
             'status' => $status,
             'statusclass' => $statusclasses[$correction->status] ?? 'secondary',
-            'ispending' => in_array($correction->status, ['queued', 'awaitingcorrection'], true),
+            'ispending' => $ispending,
+            'pollurl' => $pollurl,
             'pendingmessage' => get_string('pendingmessage', 'assignfeedback_aicorrection'),
             'isawaitingreview' => $supervisedreview,
             'reviewreadymessage' => get_string('reviewreadymessage', 'assignfeedback_aicorrection'),
@@ -874,6 +1009,8 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
                 ? userdate($correction->timemodified)
                 : '',
             'disclosure' => get_string($disclosure, 'assignfeedback_aicorrection'),
+            'canresubmit' => $canresubmit,
+            'resubmiturl' => $resubmiturl ? $resubmiturl->out(false) : '',
         ]);
     }
 }

@@ -33,7 +33,6 @@ defined('MOODLE_INTERNAL') || die();
  * Reacts to assignment submissions.
  */
 class observer {
-
     /** Database value used by mod_assign for an assessable submission. */
     private const STATUS_SUBMITTED = 'submitted';
 
@@ -207,6 +206,20 @@ class observer {
                 'dategraded' => time(),
             ]);
         }
+
+        activity_logger::record(
+            'submission_invalidated',
+            'The previous AI result and grade were invalidated after the submission was removed.',
+            [
+                'assignment' => (int) $submission->assignment,
+                'userid' => (int) $submission->userid,
+                'gradeid' => (int) $grade->id,
+                'submissionid' => (int) $submission->id,
+                'attemptnumber' => (int) $submission->attemptnumber,
+                'actorid' => (int) $event->userid,
+            ],
+            activity_logger::LEVEL_WARNING
+        );
     }
 
     /**
@@ -274,6 +287,26 @@ class observer {
             submit_correction::instance((int) $submission->id, $evaluationconfig, $recorrection),
             true
         );
+
+        activity_logger::record(
+            'submission_queued',
+            'The submission was added to the Moodle AI correction queue.',
+            [
+                'assignment' => (int) $submission->assignment,
+                'userid' => (int) $submission->userid,
+                'submissionid' => (int) $submission->id,
+                'attemptnumber' => (int) $submission->attemptnumber,
+                'details' => ['recorrection' => $recorrection],
+            ]
+        );
+
+        $subid = (int) $submission->id;
+        \core\shutdown_manager::register_function(static function (int $id): void {
+            if (function_exists('fastcgi_finish_request')) {
+                @fastcgi_finish_request();
+            }
+            queue_manager::dispatch_submission_now($id);
+        }, [$subid]);
     }
 
     /**
@@ -304,7 +337,7 @@ class observer {
      * Create or reset the feedback row so both roles can see the queue state.
      *
      * @param \stdClass $submission
-     * @param array<string, mixed> $evaluationconfig
+     * @param array $evaluationconfig
      * @return void
      */
     private static function record_pending(\stdClass $submission, array $evaluationconfig): void {
@@ -421,5 +454,61 @@ class observer {
         );
 
         return !empty($enabled);
+    }
+
+    /**
+     * Allow SCORM Paper Bridge to enqueue a synthesized submission directly.
+     *
+     * @param \stdClass $submission
+     * @return void
+     */
+    public static function queue_scorm_or_direct_submission(\stdClass $submission): void {
+        self::queue_submission($submission);
+    }
+
+    /**
+     * Scan for submitted assignments on AI-correction-enabled activities (and completed SCORM 1.2 Paper packages)
+     * that do not yet have a correction record and enqueue them.
+     *
+     * @param int $limit
+     * @return int Number of newly queued submissions.
+     */
+    public static function enqueue_missing_submissions(int $limit = 20): int {
+        global $DB;
+
+        if (!helper::is_configured()) {
+            return 0;
+        }
+
+        $queued = scorm_paper_bridge::enqueue_completed_scorm_papers($limit);
+
+        $sql = "SELECT s.*
+                  FROM {assign_submission} s
+                  JOIN {assign_plugin_config} apc
+                    ON apc.assignment = s.assignment
+                   AND apc.plugin = 'aicorrection'
+                   AND apc.subtype = 'assignfeedback'
+                   AND apc.name = 'enabled'
+                  LEFT JOIN {assign_grades} g
+                    ON g.assignment = s.assignment
+                   AND g.userid = s.userid
+                   AND g.attemptnumber = s.attemptnumber
+                  LEFT JOIN {assignfeedback_aicorrection} c
+                    ON c.grade = g.id
+                 WHERE s.status = :status
+                   AND s.userid > 0
+                   AND apc.value = '1'
+                   AND (c.id IS NULL OR (c.status = 'queued' AND c.jobid IS NULL AND c.timemodified < :stalebefore))
+              ORDER BY s.timemodified ASC, s.id ASC";
+
+        $submissions = $DB->get_records_sql($sql, [
+            'status' => self::STATUS_SUBMITTED,
+            'stalebefore' => time() - 300,
+        ], 0, $limit);
+        foreach ($submissions as $submission) {
+            self::queue_submission($submission);
+            $queued++;
+        }
+        return $queued;
     }
 }

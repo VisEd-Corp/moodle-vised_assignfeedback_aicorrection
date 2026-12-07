@@ -45,7 +45,6 @@ defined('MOODLE_INTERNAL') || die();
  * do handle user input, so the exception is kept scoped to this client.
  */
 class service_client {
-
     /** Thrown-through message prefix, so failures are identifiable in task logs. */
     private const LOG_PREFIX = 'assignfeedback_aicorrection';
 
@@ -113,6 +112,7 @@ class service_client {
      * @throws \moodle_exception on any non-success response
      */
     public function submit_correction(array $payload): array {
+
         global $CFG;
 
         require_once($CFG->libdir . '/filelib.php');
@@ -168,14 +168,38 @@ class service_client {
     }
 
     /**
-     * Whether a failure is worth retrying.
+     * Submit a teacher-only correction simulation.
      *
-     * A 4xx from the service is a rejected request, not a transient fault, so
-     * the task should stop rather than burn its retry budget.
-     *
-     * @param string $message
-     * @return bool
+     * @param array $payload request body defined by SimulationRequest
+     * @return array decoded job response
+     * @throws \moodle_exception on any non-success response
      */
+    public function submit_simulation(array $payload): array {
+
+        global $CFG;
+        require_once($CFG->libdir . '/filelib.php');
+        $token = $this->get_token();
+        $curl = new \curl(['ignoresecurity' => true]);
+        $curl->setHeader([
+            'Authorization: Bearer ' . $token, 'Content-Type: application/json',
+        ]);
+        $response = $curl->post(helper::service_url() . '/api/v1/correction/simulate', json_encode($payload), [
+                'CURLOPT_TIMEOUT' => 60, 'CURLOPT_FOLLOWLOCATION' => 0,
+            ]);
+        $info = $curl->get_info();
+        $status = (int) ($info['http_code'] ?? 0);
+        $decoded = json_decode($response, true);
+        if ($status === 202 && is_array($decoded) && !empty($decoded['job_id'])) {
+            return $decoded;
+        }
+
+        if ($status === 422) {
+            throw new \moodle_exception('error_servicefailed', helper::COMPONENT, '', 'simulation validation rejected: ' . self::summarise_error($decoded, $response));
+        }
+
+        throw new \moodle_exception('error_servicefailed', helper::COMPONENT, '', "POST /api/v1/correction/simulate returned HTTP {$status}: "
+                . self::summarise_error($decoded, $response));
+    }
     /**
      * Whether the service has finished with a job.
      *
@@ -290,6 +314,12 @@ class service_client {
         }
     }
 
+    /**
+     * Determine whether an error returned by the service is permanent.
+     *
+     * @param string $message
+     * @return bool
+     */
     public static function is_permanent_failure(string $message): bool {
         return str_contains($message, 'validation rejected')
             || str_contains($message, 'HTTP 401')

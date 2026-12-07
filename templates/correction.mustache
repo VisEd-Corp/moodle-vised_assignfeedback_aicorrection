@@ -2,6 +2,42 @@
     AI correction card shared by the student feedback view and teacher review.
 
     @template assignfeedback_aicorrection/correction
+
+    Example context (json):
+    {
+        "statusclass": "success",
+        "status": "Published",
+        "hasscore": true,
+        "score": 94,
+        "ispending": false,
+        "pendingmessage": "",
+        "isawaitingreview": false,
+        "reviewreadymessage": "",
+        "haserror": false,
+        "error": "",
+        "hasdifferentbest": false,
+        "countingscoremessage": "",
+        "hasfeedback": true,
+        "feedback": "<p>Well-structured academic argument.</p>",
+        "hasitems": true,
+        "items": [
+            {
+                "name": "Introduction",
+                "score": 18,
+                "maximum": 20,
+                "hasfeedback": true,
+                "feedback": "Clear problem statement."
+            }
+        ],
+        "canresubmit": false,
+        "resubmiturl": "",
+        "promptmode": "Standard",
+        "isteacher": true,
+        "hasconfighash": true,
+        "confighash": "a1b2c3d4",
+        "correctedon": "7 Dec 2026",
+        "disclosure": "This assessment includes automated AI feedback."
+    }
 }}
 <section class="assignfeedback-aicorrection-card" aria-label="{{#str}}pluginname, assignfeedback_aicorrection{{/str}}">
     <div class="assignfeedback-aicorrection-card__header">
@@ -67,6 +103,17 @@
             </div>
         </details>
     {{/hasitems}}
+
+    {{#canresubmit}}
+        <div class="mt-3">
+            <a class="btn btn-primary" href="{{resubmiturl}}">
+                {{#str}}resubmissionbutton, assignfeedback_aicorrection{{/str}}
+            </a>
+            <p class="form-text text-muted mb-0 mt-1">
+                {{#str}}resubmissionbutton_desc, assignfeedback_aicorrection{{/str}}
+            </p>
+        </div>
+    {{/canresubmit}}
 
     <dl class="row small text-muted mt-3 mb-0">
         <dt class="col-sm-4">{{#str}}promptmode, assignfeedback_aicorrection{{/str}}</dt>

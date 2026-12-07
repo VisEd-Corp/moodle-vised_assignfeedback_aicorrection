@@ -31,6 +31,7 @@
  */
 
 // phpcs:disable moodle.Files.RequireLogin.Missing
+// phpcs:disable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 define('NO_MOODLE_COOKIES', true);
 define('AJAX_SCRIPT', false);
 

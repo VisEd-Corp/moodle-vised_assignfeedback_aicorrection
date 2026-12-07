@@ -1,5 +1,18 @@
 <?php
-// This file is part of Moodle - http://moodle.org/.
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
  * Tests for assignment-level prompt configuration.
@@ -12,10 +25,11 @@
 namespace assignfeedback_aicorrection;
 
 /**
+ * Tests evaluation configuration normalisation and validation.
+ *
  * @covers \assignfeedback_aicorrection\evaluation_config
  */
 final class evaluation_config_test extends \advanced_testcase {
-
     /**
      * The legacy/default path remains standard and fully explicit.
      *
@@ -146,7 +160,8 @@ final class evaluation_config_test extends \advanced_testcase {
             'subtype' => 'assignfeedback',
             'plugin' => 'aicorrection',
         ];
-        foreach ([
+        foreach (
+            [
             'promptmode' => 'custom',
             'projecttype' => 'case_study',
             'evaluationobjective' => 'Avaliar o estudo de caso.',
@@ -156,7 +171,8 @@ final class evaluation_config_test extends \advanced_testcase {
                 'description' => 'Profundidade da análise.',
                 'weight_bps' => 10000,
             ]]),
-        ] as $name => $value) {
+            ] as $name => $value
+        ) {
             $DB->insert_record('assign_plugin_config', (object) ($base + [
                 'name' => $name,
                 'value' => $value,

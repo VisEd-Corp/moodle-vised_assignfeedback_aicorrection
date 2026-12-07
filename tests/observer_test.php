@@ -8,8 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
  * Tests for assignment submission lifecycle observers.
@@ -31,7 +34,6 @@ use core\task\manager;
  * @covers \assignfeedback_aicorrection\observer
  */
 final class observer_test extends \advanced_testcase {
-
     /** @var \assign */
     private $assign;
 
@@ -103,7 +105,7 @@ final class observer_test extends \advanced_testcase {
      * No-draft assignments emit an editable event even for submitted work.
      */
     public function test_editable_submitted_event_is_queued(): void {
-        $this->assertQueueingPreconditions();
+        $this->assert_queueing_preconditions();
 
         $event = \mod_assign\event\assessable_submitted::create_from_submission(
             $this->assign,
@@ -195,7 +197,7 @@ final class observer_test extends \advanced_testcase {
      */
     public function test_replacement_submission_is_forced_recorrection(): void {
         $this->create_correction('invalidated');
-        $this->assertQueueingPreconditions();
+        $this->assert_queueing_preconditions();
 
         $event = \mod_assign\event\assessable_submitted::create_from_submission(
             $this->assign,
@@ -266,7 +268,7 @@ final class observer_test extends \advanced_testcase {
     /**
      * Assert the configuration gates used by the observer fixture.
      */
-    private function assertQueueingPreconditions(): void {
+    private function assert_queueing_preconditions(): void {
         global $DB;
 
         $this->assertSame(

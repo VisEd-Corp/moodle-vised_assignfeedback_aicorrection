@@ -28,6 +28,7 @@
 
 define('CLI_SCRIPT', true);
 
+// phpcs:disable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 $configfile = dirname(__DIR__, 6) . '/config.php';
 if (!is_readable($configfile)) {
     // A development checkout may be linked into Moodle. In that case PHP
@@ -65,7 +66,7 @@ not replace the global cron required by Moodle's other components.
 
 Options:
   -h, --help          Print this help.
-  -i, --interval=N    Seconds between queue checks (10-3600, default: 30).
+  -i, --interval=N    Seconds between queue checks (3-3600, default: 30).
       --once          Process the current queue once and exit.
 
 Example:
@@ -79,8 +80,8 @@ if ($options['help']) {
 }
 
 $interval = filter_var($options['interval'], FILTER_VALIDATE_INT);
-if ($interval === false || $interval < 10 || $interval > 3600) {
-    cli_error('The interval must be an integer between 10 and 3600 seconds.');
+if ($interval === false || $interval < 3 || $interval > 3600) {
+    cli_error('The interval must be an integer between 3 and 3600 seconds.');
 }
 
 if (CLI_MAINTENANCE) {

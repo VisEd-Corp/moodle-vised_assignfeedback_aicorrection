@@ -48,7 +48,6 @@ defined('MOODLE_INTERNAL') || die();
  * valid for everything that user can read, until revoked.
  */
 class file_token {
-
     /** Default lifetime. Long enough for a retried download, short enough to matter. */
     public const DEFAULT_TTL = 900;
 

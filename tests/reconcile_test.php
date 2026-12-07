@@ -36,7 +36,6 @@ use assignfeedback_aicorrection\task\reconcile_corrections;
  * @covers \assignfeedback_aicorrection\task\reconcile_corrections::stuck_corrections
  */
 final class reconcile_test extends \advanced_testcase {
-
     /** @var int a fixed "now", so the tests do not depend on wall-clock timing. */
     private const NOW = 1800000000;
 
@@ -47,6 +46,8 @@ final class reconcile_test extends \advanced_testcase {
     private $assign;
 
     /**
+     * Set up a clean test assignment fixture.
+     *
      * @return void
      */
     protected function setUp(): void {
