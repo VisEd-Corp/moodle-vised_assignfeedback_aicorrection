@@ -75,7 +75,8 @@ final class queue_manager_test extends \advanced_testcase {
 
         $items = queue_manager::fetch_queue_items((int) $assign->id);
         $this->assertArrayHasKey($subid, $items);
-        $this->assertSame('processing', $items[$subid]->visualstatus);
+        $this->assertSame('queued', $items[$subid]->rawstatus);
+        $this->assertSame('pending_correction', $items[$subid]->visualstatus);
 
         // 2. Simulate completed correction waiting for publication
         $DB->set_field('assignfeedback_aicorrection', 'status', 'completed', ['id' => $items[$subid]->correctionid]);
@@ -111,6 +112,15 @@ final class queue_manager_test extends \advanced_testcase {
 
         $assigna = $this->getDataGenerator()->create_module('assign', ['course' => $coursea->id, 'grade' => 100]);
         $assignb = $this->getDataGenerator()->create_module('assign', ['course' => $courseb->id, 'grade' => 100]);
+        foreach ([$assigna->id, $assignb->id] as $aid) {
+            $DB->insert_record('assign_plugin_config', (object) [
+                'assignment' => $aid,
+                'plugin' => 'aicorrection',
+                'subtype' => 'assignfeedback',
+                'name' => 'enabled',
+                'value' => '1',
+            ]);
+        }
 
         $suba = $DB->insert_record('assign_submission', (object) [
             'assignment' => $assigna->id,

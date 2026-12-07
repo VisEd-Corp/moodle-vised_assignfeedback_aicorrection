@@ -166,13 +166,14 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         // Context and userlist discovery.
         $ctxlist = new contextlist();
         provider::get_context_for_userid_within_feedback((int) $teacher->id, $ctxlist);
-        $this->assertContains((int) $context->id, $ctxlist->get_contextids());
+        $this->assertContains((int) $context->id, array_map('intval', $ctxlist->get_contextids()));
 
         $userlist = new userlist($context, 'assignfeedback_aicorrection');
         provider::get_userids_from_context($userlist);
-        $this->assertContains((int) $teacher->id, $userlist->get_userids());
-        $this->assertContains((int) $student1->id, $userlist->get_userids());
-        $this->assertContains((int) $student2->id, $userlist->get_userids());
+        $userids = array_map('intval', $userlist->get_userids());
+        $this->assertContains((int) $teacher->id, $userids);
+        $this->assertContains((int) $student1->id, $userids);
+        $this->assertContains((int) $student2->id, $userids);
 
         // Export student1 grade feedback + logs.
         $grade1 = $DB->get_record('assign_grades', ['id' => $grade1id], '*', MUST_EXIST);
