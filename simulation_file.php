@@ -23,6 +23,7 @@
  */
 
 // phpcs:disable moodle.Files.RequireLogin.Missing
+// phpcs:disable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 define('NO_MOODLE_COOKIES', true);
 define('AJAX_SCRIPT', false);
 
@@ -38,7 +39,7 @@ if ($simulationid === null) {
     send_file_not_found();
 }
 
-$simulation = $DB->get_record('assignfeedback_aicsim', ['id' => $simulationid], '*', IGNORE_MISSING);
+$simulation = $DB->get_record('assignfeedback_aicorrection_sim', ['id' => $simulationid], '*', IGNORE_MISSING);
 if (!$simulation) {
     send_file_not_found();
 }

@@ -22,7 +22,9 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+// phpcs:disable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 require_once(__DIR__ . '/bootstrap.php');
+// phpcs:enable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 require_once($CFG->libdir . '/formslib.php');
 require_once($CFG->dirroot . '/mod/assign/locallib.php');
 
@@ -108,7 +110,7 @@ if ($data = $form->get_data()) {
 
 $simulation = null;
 if ($simulationid > 0) {
-    $simulation = $DB->get_record('assignfeedback_aicsim', [
+    $simulation = $DB->get_record('assignfeedback_aicorrection_sim', [
         'id' => $simulationid,
         'assignment' => $assignment->id,
     ], '*', IGNORE_MISSING);

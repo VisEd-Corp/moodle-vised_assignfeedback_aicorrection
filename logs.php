@@ -22,7 +22,9 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+// phpcs:disable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 require_once(__DIR__ . '/bootstrap.php');
+// phpcs:enable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 require_once($CFG->libdir . '/tablelib.php');
 require_once($CFG->libdir . '/csvlib.class.php');
 
@@ -181,7 +183,7 @@ if ($export !== '') {
             get_string('jobid', helper::COMPONENT),
             get_string('logmessage', helper::COMPONENT),
         ]);
-        $csvsafe = static function($value) {
+        $csvsafe = static function ($value) {
             if (is_string($value) && preg_match('/^[=+\-@]/', $value)) {
                 return "'" . $value;
             }
@@ -244,7 +246,7 @@ echo html_writer::start_tag('form', [
 ]);
 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'id', 'value' => $cmid]);
 echo html_writer::start_div('row g-2 align-items-end');
-$select = static function(string $name, string $label, array $options, $selected): string {
+$select = static function (string $name, string $label, array $options, $selected): string {
     return html_writer::div(
         html_writer::label($label, 'id_' . $name, false, ['class' => 'form-label'])
             . html_writer::select($options, $name, $selected, false, ['id' => 'id_' . $name, 'class' => 'form-select']),
@@ -317,69 +319,69 @@ echo html_writer::div(
 );
 
 $isglobal = ($cmid === 0);
-?>
-<div class="table-responsive" id="assignfeedback-aicorrection-logs-app"
-     data-poll-url="<?php echo s($pollurl); ?>"
-     data-is-global="<?php echo $isglobal ? '1' : '0'; ?>"
-     data-details-baseurl="<?php echo s($baseurl->out(false)); ?>"
-     data-page="<?php echo (int) $page; ?>"
-     data-empty-label="<?php echo s(get_string('nologitems', helper::COMPONENT)); ?>"
-     data-view-label="<?php echo s(get_string('viewdetails', helper::COMPONENT)); ?>">
-    <table class="generaltable table-striped" id="assignfeedback-aicorrection-logs-table">
-        <thead>
-            <tr>
-                <th><?php echo s(get_string('date')); ?></th>
-                <?php if ($isglobal): ?>
-                    <th><?php echo s(get_string('queuecol_assignment', helper::COMPONENT)); ?></th>
-                <?php endif; ?>
-                <th><?php echo s(get_string('loglevel', helper::COMPONENT)); ?></th>
-                <th><?php echo s(get_string('logstudent', helper::COMPONENT)); ?></th>
-                <th><?php echo s(get_string('logattempt', helper::COMPONENT)); ?></th>
-                <th><?php echo s(get_string('logoperation', helper::COMPONENT)); ?></th>
-                <th><?php echo s(get_string('jobid', helper::COMPONENT)); ?></th>
-                <th><?php echo s(get_string('logmessage', helper::COMPONENT)); ?></th>
-                <th><?php echo s(get_string('actions')); ?></th>
-            </tr>
-        </thead>
-        <tbody id="assignfeedback-aicorrection-logs-tbody">
-            <?php if (empty($dashboard['rows'])): ?>
-                <tr>
-                    <td colspan="<?php echo $isglobal ? 9 : 8; ?>" class="assignfeedback-aicorrection-empty-cell">
-                        <?php echo s(get_string('nologitems', helper::COMPONENT)); ?>
-                    </td>
-                </tr>
-            <?php else: ?>
-                <?php foreach ($dashboard['rows'] as $row):
-                    $levelclass = ['info' => 'info', 'warning' => 'warning text-dark', 'error' => 'danger'][$row['level']] ?? 'secondary';
-                    $detailsurl = new moodle_url(
-                        '/mod/assign/feedback/aicorrection/logs.php',
-                        $baseparams + ['logid' => $row['id'], 'page' => $page]
-                    );
-                ?>
-                <tr>
-                    <td><?php echo s($row['time']); ?></td>
-                    <?php if ($isglobal): ?>
-                        <td><?php echo s($row['assignmentlabel']); ?></td>
-                    <?php endif; ?>
-                    <td><span class="badge bg-<?php echo s($levelclass); ?>"><?php echo s($row['levellabel']); ?></span></td>
-                    <td><?php echo s($row['student']); ?></td>
-                    <td><?php echo s($row['attempt']); ?></td>
-                    <td><?php echo s($row['operation']); ?></td>
-                    <td><?php echo $row['jobid'] === '' ? '—' : '<code>' . s($row['jobid']) . '</code>'; ?></td>
-                    <td><?php echo s($row['message']); ?></td>
-                    <td><a href="<?php echo $detailsurl->out(false); ?>"><?php echo s(get_string('viewdetails', helper::COMPONENT)); ?></a></td>
-                </tr>
-                <?php endforeach; ?>
-            <?php endif; ?>
-        </tbody>
-    </table>
-</div>
-<?php
+echo '<div class="table-responsive" id="assignfeedback-aicorrection-logs-app" '
+    . 'data-poll-url="' . s($pollurl) . '" '
+    . 'data-is-global="' . ($isglobal ? '1' : '0') . '" '
+    . 'data-details-baseurl="' . s($baseurl->out(false)) . '" '
+    . 'data-page="' . (int) $page . '" '
+    . 'data-empty-label="' . s(get_string('nologitems', helper::COMPONENT)) . '" '
+    . 'data-view-label="' . s(get_string('viewdetails', helper::COMPONENT)) . '">';
+echo '<table class="generaltable table-striped" id="assignfeedback-aicorrection-logs-table">';
+echo '<thead><tr>';
+echo '<th>' . s(get_string('date')) . '</th>';
+if ($isglobal) {
+    echo '<th>' . s(get_string('queuecol_assignment', helper::COMPONENT)) . '</th>';
+}
+echo '<th>' . s(get_string('loglevel', helper::COMPONENT)) . '</th>';
+echo '<th>' . s(get_string('logstudent', helper::COMPONENT)) . '</th>';
+echo '<th>' . s(get_string('logattempt', helper::COMPONENT)) . '</th>';
+echo '<th>' . s(get_string('logoperation', helper::COMPONENT)) . '</th>';
+echo '<th>' . s(get_string('jobid', helper::COMPONENT)) . '</th>';
+echo '<th>' . s(get_string('logmessage', helper::COMPONENT)) . '</th>';
+echo '<th>' . s(get_string('actions')) . '</th>';
+echo '</tr></thead>';
+echo '<tbody id="assignfeedback-aicorrection-logs-tbody">';
+if (empty($dashboard['rows'])) {
+    echo '<tr><td colspan="' . ($isglobal ? 9 : 8) . '" class="assignfeedback-aicorrection-empty-cell">'
+        . s(get_string('nologitems', helper::COMPONENT)) . '</td></tr>';
+} else {
+    foreach ($dashboard['rows'] as $row) {
+        $levelclass = [
+            'info' => 'info',
+            'warning' => 'warning text-dark',
+            'error' => 'danger',
+        ][$row['level']] ?? 'secondary';
+        $detailsurl = new moodle_url(
+            '/mod/assign/feedback/aicorrection/logs.php',
+            $baseparams + ['logid' => $row['id'], 'page' => $page]
+        );
+        echo '<tr>';
+        echo '<td>' . s($row['time']) . '</td>';
+        if ($isglobal) {
+            echo '<td>' . s($row['assignmentlabel']) . '</td>';
+        }
+        echo '<td><span class="badge bg-' . s($levelclass) . '">' . s($row['levellabel']) . '</span></td>';
+        echo '<td>' . s($row['student']) . '</td>';
+        echo '<td>' . s($row['attempt']) . '</td>';
+        echo '<td>' . s($row['operation']) . '</td>';
+        echo '<td>' . ($row['jobid'] === '' ? '—' : '<code>' . s($row['jobid']) . '</code>') . '</td>';
+        echo '<td>' . s($row['message']) . '</td>';
+        echo '<td><a href="' . $detailsurl->out(false) . '">'
+            . s(get_string('viewdetails', helper::COMPONENT)) . '</a></td>';
+        echo '</tr>';
+    }
+}
+echo '</tbody></table></div>';
+
 echo $OUTPUT->paging_bar($count, $page, $perpage, $baseurl);
 
 if ($logid > 0) {
-    $selected = $DB->get_record('assignfeedback_ailog', ['id' => $logid], '*', IGNORE_MISSING);
-    if ($selected && (in_array((int) $selected->assignment, $assignmentids, true) || queue_manager::can_access_assignment((int) $selected->assignment, (int) $USER->id))) {
+    $selected = $DB->get_record('assignfeedback_aicorrection_log', ['id' => $logid], '*', IGNORE_MISSING);
+    $canaccess = $selected && (
+        in_array((int) $selected->assignment, $assignmentids, true)
+        || queue_manager::can_access_assignment((int) $selected->assignment, (int) $USER->id)
+    );
+    if ($canaccess) {
         echo $OUTPUT->heading(get_string('logdetails', helper::COMPONENT), 3);
         echo $OUTPUT->notification(s($selected->message), $selected->level === 'error' ? 'error' : 'info', false);
         echo html_writer::tag('p', get_string('logdetailids', helper::COMPONENT, (object) [
@@ -395,7 +397,8 @@ if ($logid > 0) {
         }
     }
 }
-?>
+
+echo <<<'SCRIPT'
 <script>
 (function() {
     const app = document.getElementById('assignfeedback-aicorrection-logs-app');
@@ -501,5 +504,6 @@ if ($logid > 0) {
     }
 })();
 </script>
-<?php
+SCRIPT;
+
 echo $OUTPUT->footer();

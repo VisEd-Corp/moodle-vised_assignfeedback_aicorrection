@@ -24,8 +24,11 @@ namespace assignfeedback_aicorrection;
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class activity_logger_test extends \advanced_testcase {
-
-    /** Sensitive context is removed before it reaches the database. */
+    /**
+     * Ensure sensitive context is removed before it reaches the database.
+     *
+     * @return void
+     */
     public function test_record_sanitises_secrets_and_urls(): void {
         global $DB;
 
@@ -49,7 +52,7 @@ final class activity_logger_test extends \advanced_testcase {
             activity_logger::LEVEL_ERROR
         );
 
-        $stored = $DB->get_record('assignfeedback_ailog', ['assignment' => $assignment->id]);
+        $stored = $DB->get_record('assignfeedback_aicorrection_log', ['assignment' => $assignment->id]);
         $this->assertNotFalse($stored);
         $details = json_decode($stored->detailsjson, true);
         $this->assertSame(401, $details['http_status']);
@@ -61,7 +64,11 @@ final class activity_logger_test extends \advanced_testcase {
         $this->assertStringNotContainsString('token=secret', $stored->message);
     }
 
-    /** General events expire before errors according to their separate windows. */
+    /**
+     * Ensure general events expire before errors according to their separate windows.
+     *
+     * @return void
+     */
     public function test_cleanup_task_applies_separate_retention_windows(): void {
         global $DB;
 
@@ -71,12 +78,14 @@ final class activity_logger_test extends \advanced_testcase {
         set_config('logretentiondays', 30, helper::COMPONENT);
         set_config('errorlogretentiondays', 90, helper::COMPONENT);
 
-        foreach ([
+        foreach (
+            [
             ['level' => 'info', 'age' => 31 * DAYSECS, 'eventtype' => 'old_info'],
             ['level' => 'error', 'age' => 31 * DAYSECS, 'eventtype' => 'retained_error'],
             ['level' => 'error', 'age' => 91 * DAYSECS, 'eventtype' => 'old_error'],
-        ] as $row) {
-            $DB->insert_record('assignfeedback_ailog', (object) [
+            ] as $row
+        ) {
+            $DB->insert_record('assignfeedback_aicorrection_log', (object) [
                 'assignment' => $assignment->id,
                 'level' => $row['level'],
                 'eventtype' => $row['eventtype'],
@@ -87,8 +96,8 @@ final class activity_logger_test extends \advanced_testcase {
 
         (new \assignfeedback_aicorrection\task\cleanup_logs())->execute();
 
-        $this->assertFalse($DB->record_exists('assignfeedback_ailog', ['eventtype' => 'old_info']));
-        $this->assertTrue($DB->record_exists('assignfeedback_ailog', ['eventtype' => 'retained_error']));
-        $this->assertFalse($DB->record_exists('assignfeedback_ailog', ['eventtype' => 'old_error']));
+        $this->assertFalse($DB->record_exists('assignfeedback_aicorrection_log', ['eventtype' => 'old_info']));
+        $this->assertTrue($DB->record_exists('assignfeedback_aicorrection_log', ['eventtype' => 'retained_error']));
+        $this->assertFalse($DB->record_exists('assignfeedback_aicorrection_log', ['eventtype' => 'old_error']));
     }
 }

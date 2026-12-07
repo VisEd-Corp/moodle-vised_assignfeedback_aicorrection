@@ -24,7 +24,6 @@ namespace assignfeedback_aicorrection;
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class review_workflow_test extends \advanced_testcase {
-
     /** @var \assign */
     private $assign;
 

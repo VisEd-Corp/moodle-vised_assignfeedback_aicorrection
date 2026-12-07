@@ -40,15 +40,13 @@ defined('MOODLE_INTERNAL') || die();
  * wait on either.
  */
 class submit_correction extends adhoc_task {
-
     /** Database value used by mod_assign for an assessable submission. */
     private const STATUS_SUBMITTED = 'submitted';
-
     /**
      * Build a task for a submission.
      *
      * @param int $submissionid
-     * @param array<string, mixed>|null $evaluationconfig configuration snapshot
+     * @param array|null $evaluationconfig configuration snapshot
      * @param bool $recorrection whether the teacher deliberately requested a new result
      * @return self
      */
@@ -57,10 +55,10 @@ class submit_correction extends adhoc_task {
         ?array $evaluationconfig = null,
         bool $recorrection = false
     ): self {
+
         $task = new self();
         $customdata = [
-            'submissionid' => $submissionid,
-            'recorrection' => $recorrection,
+            'submissionid' => $submissionid, 'recorrection' => $recorrection,
         ];
         if ($evaluationconfig !== null) {
             $customdata['evaluationconfig'] = $evaluationconfig;
@@ -115,18 +113,13 @@ class submit_correction extends adhoc_task {
             return;
         }
 
-        activity_logger::record(
-            'worker_started',
-            'The worker started processing the queued submission.',
-            [
-                'assignment' => (int) $submission->assignment,
-                'userid' => (int) $submission->userid,
-                'submissionid' => (int) $submission->id,
-                'attemptnumber' => (int) $submission->attemptnumber,
-                'details' => ['recorrection' => !empty($data->recorrection)],
-            ]
-        );
-
+        activity_logger::record('worker_started', 'The worker started processing the queued submission.', [
+            'assignment' => (int) $submission->assignment,
+            'userid' => (int) $submission->userid,
+            'submissionid' => (int) $submission->id,
+            'attemptnumber' => (int) $submission->attemptnumber,
+            'details' => ['recorrection' => !empty($data->recorrection)],
+        ]);
         $file = helper::get_submission_pdf($submission);
         if (empty($file)) {
             $this->record_failure(
@@ -138,37 +131,24 @@ class submit_correction extends adhoc_task {
         }
 
         if ($file->get_filesize() > helper::MAX_PDF_BYTES) {
-            $this->record_failure(
-                $submission,
-                get_string(
-                    'error_filetoolarge',
-                    helper::COMPONENT,
-                    display_size(helper::MAX_PDF_BYTES)
-                )
-            );
+            $this->record_failure($submission, get_string('error_filetoolarge', helper::COMPONENT, display_size(helper::MAX_PDF_BYTES)));
             mtrace("Submission {$submissionid} exceeds the 10 MB PDF limit, skipping.");
             return;
         }
+            // The Attempt is the unit the service is idempotent on. The Moodle
+            // submission id is unique per attempt, so it is the natural mapping —
+            // and it means a re-queued task cannot produce a second correction.
+            $attemptid = (int) $submission->id;
+            $assignmentid = (int) $submission->assignment;
 
-        // The Attempt is the unit the service is idempotent on. The Moodle
-        // submission id is unique per attempt, so it is the natural mapping —
-        // and it means a re-queued task cannot produce a second correction.
-        $attemptid = (int) $submission->id;
-        $assignmentid = (int) $submission->assignment;
-
-        $studentfields = array_merge(['id', 'email'], \core_user\fields::get_name_fields());
-        $student = $DB->get_record(
-            'user',
-            ['id' => $submission->userid],
-            implode(',', $studentfields),
-            IGNORE_MISSING
-        );
+            $studentfields = array_merge(['id', 'email'], \core_user\fields::get_name_fields());
+        $student = $DB->get_record('user', ['id' => $submission->userid], implode(',', $studentfields), IGNORE_MISSING);
         if (empty($student)) {
-            mtrace("User {$submission->userid} no longer exists, skipping.");
-            return;
+                mtrace("User {$submission->userid} no longer exists, skipping.");
+                return;
         }
 
-        $evaluationconfig = null;
+            $evaluationconfig = null;
         if (isset($data->evaluationconfig)) {
             // Moodle decodes nested custom data as stdClass objects. A JSON
             // round trip gives the configuration class the associative arrays
@@ -176,24 +156,11 @@ class submit_correction extends adhoc_task {
             $evaluationconfig = json_decode(json_encode($data->evaluationconfig), true);
         }
         if (!is_array($evaluationconfig)) {
-            $evaluationconfig = \assignfeedback_aicorrection\evaluation_config::for_assignment(
-                $assignmentid
-            );
+            $evaluationconfig = \assignfeedback_aicorrection\evaluation_config::for_assignment($assignmentid);
         }
-        $evaluationconfig = \assignfeedback_aicorrection\evaluation_config::normalise(
-            $evaluationconfig
-        );
-
-        $payload = $this->build_payload(
-            $submission,
-            $student,
-            $assignmentid,
-            $attemptid,
-            $evaluationconfig,
-            !empty($data->recorrection)
-        );
-
-        $client = new service_client();
+        $evaluationconfig = \assignfeedback_aicorrection\evaluation_config::normalise($evaluationconfig);
+        $payload = $this->build_payload($submission, $student, $assignmentid, $attemptid, $evaluationconfig, !empty($data->recorrection));
+            $client = new service_client();
 
         try {
             $response = $client->submit_correction($payload);
@@ -201,7 +168,6 @@ class submit_correction extends adhoc_task {
             $message = $e->debuginfo ?: $e->getMessage();
 
             $this->record_failure($submission, $message, $evaluationconfig);
-
             if (service_client::is_permanent_failure($message)) {
                 // Rethrowing would have Moodle retry a request that cannot
                 // succeed. Recorded as failed and consumed.
@@ -209,34 +175,32 @@ class submit_correction extends adhoc_task {
                 return;
             }
 
-            // Transient: let the task framework back off and retry.
-            throw $e;
+                // Transient: let the task framework back off and retry.
+                throw $e;
         }
 
-        $jobid = (string) ($response['job_id'] ?? '');
-        $status = (string) ($response['status'] ?? '');
+            $jobid = (string) ($response['job_id'] ?? '');
+            $status = (string) ($response['status'] ?? '');
 
-        $this->record_queued($submission, $jobid, $status, $evaluationconfig);
-
-        activity_logger::record(
-            'service_accepted',
-            $status === 'duplicate'
-                ? 'The service returned the existing idempotent correction job.'
-                : 'The correction service accepted the submission.',
-            [
-                'assignment' => (int) $submission->assignment,
-                'userid' => (int) $submission->userid,
-                'submissionid' => (int) $submission->id,
-                'attemptnumber' => (int) $submission->attemptnumber,
-                'jobid' => $jobid,
-                'details' => ['service_status' => $status],
-            ]
-        );
-
-        mtrace(
-            "Submission {$submissionid} sent as job {$jobid}"
-            . ($status === 'duplicate' ? ' (already existed, no new correction queued)' : '')
-        );
+            $this->record_queued($submission, $jobid, $status, $evaluationconfig);
+            activity_logger::record(
+                'service_accepted',
+                $status === 'duplicate'
+                    ? 'The service returned the existing idempotent correction job.'
+                    : 'The correction service accepted the submission.',
+                [
+                    'assignment' => (int) $submission->assignment,
+                    'userid' => (int) $submission->userid,
+                    'submissionid' => (int) $submission->id,
+                    'attemptnumber' => (int) $submission->attemptnumber,
+                    'jobid' => $jobid,
+                    'details' => ['service_status' => $status],
+                ]
+            );
+            mtrace(
+                "Submission {$submissionid} sent as job {$jobid}"
+                . ($status === 'duplicate' ? ' (already existed, no new correction queued)' : '')
+            );
     }
 
     /**
@@ -246,7 +210,7 @@ class submit_correction extends adhoc_task {
      * @param \stdClass $student
      * @param int $assignmentid
      * @param int $attemptid
-     * @param array<string, mixed> $evaluationconfig
+     * @param array $evaluationconfig
      * @param bool $recorrection
      * @return array
      */
@@ -287,10 +251,7 @@ class submit_correction extends adhoc_task {
             'webhook_url' => $CFG->wwwroot
                 . '/mod/assign/feedback/aicorrection/webhook.php',
             'job_type' => 'correction',
-            'evaluation_config' => \assignfeedback_aicorrection\evaluation_config::to_payload(
-                $evaluationconfig
-            ),
-            'recorrection' => $recorrection,
+            'evaluation_config' => \assignfeedback_aicorrection\evaluation_config::to_payload($evaluationconfig), 'recorrection' => $recorrection,
         ];
 
         if (!empty($student->email)) {
@@ -317,7 +278,7 @@ class submit_correction extends adhoc_task {
      * @param \stdClass $submission
      * @param string $jobid
      * @param string $status
-     * @param array<string, mixed> $evaluationconfig
+     * @param array $evaluationconfig
      * @return void
      */
     private function record_queued(
@@ -326,6 +287,7 @@ class submit_correction extends adhoc_task {
         string $status,
         array $evaluationconfig
     ): void {
+
         $this->upsert($submission, [
             'jobid' => $jobid,
             'status' => 'awaitingcorrection',
@@ -335,9 +297,7 @@ class submit_correction extends adhoc_task {
                 \assignfeedback_aicorrection\evaluation_config::to_payload($evaluationconfig),
                 JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
             ),
-            'confighash' => \assignfeedback_aicorrection\evaluation_config::snapshot_hash(
-                $evaluationconfig
-            ),
+            'confighash' => \assignfeedback_aicorrection\evaluation_config::snapshot_hash($evaluationconfig),
         ]);
     }
 
@@ -346,7 +306,7 @@ class submit_correction extends adhoc_task {
      *
      * @param \stdClass $submission
      * @param string $message
-     * @param array<string, mixed>|null $evaluationconfig
+     * @param array|null $evaluationconfig
      * @return void
      */
     private function record_failure(
@@ -354,34 +314,23 @@ class submit_correction extends adhoc_task {
         string $message,
         ?array $evaluationconfig = null
     ): void {
+
         $fields = [
-            'status' => 'failed',
-            'errormessage' => $message,
+            'status' => 'failed', 'errormessage' => $message,
         ];
         if ($evaluationconfig !== null) {
             $fields['promptmode'] = $evaluationconfig['prompt_mode'];
-            $fields['configsnapshot'] = json_encode(
-                \assignfeedback_aicorrection\evaluation_config::to_payload($evaluationconfig),
-                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-            );
-            $fields['confighash'] = \assignfeedback_aicorrection\evaluation_config::snapshot_hash(
-                $evaluationconfig
-            );
+            $fields['configsnapshot'] = json_encode(\assignfeedback_aicorrection\evaluation_config::to_payload($evaluationconfig), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $fields['confighash'] = \assignfeedback_aicorrection\evaluation_config::snapshot_hash($evaluationconfig);
         }
         $this->upsert($submission, $fields);
-        activity_logger::record(
-            'service_failed',
-            $message,
-            [
-                'assignment' => (int) $submission->assignment,
-                'userid' => (int) $submission->userid,
-                'submissionid' => (int) $submission->id,
-                'attemptnumber' => (int) $submission->attemptnumber,
-            ],
-            activity_logger::LEVEL_ERROR
-        );
+        activity_logger::record('service_failed', $message, [
+            'assignment' => (int) $submission->assignment,
+            'userid' => (int) $submission->userid,
+            'submissionid' => (int) $submission->id,
+            'attemptnumber' => (int) $submission->attemptnumber,
+        ], activity_logger::LEVEL_ERROR);
     }
-
     /**
      * Insert or update the correction row for a submission's grade.
      *

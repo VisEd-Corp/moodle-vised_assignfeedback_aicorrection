@@ -30,8 +30,11 @@ defined('MOODLE_INTERNAL') || die();
  * Uploads one non-student PDF for a teacher-only simulation.
  */
 final class simulation_form extends \moodleform {
-
-    /** Define fields. */
+    /**
+     * Define simulation upload form elements.
+     *
+     * @return void
+     */
     protected function definition(): void {
         $mform = $this->_form;
         $mform->addElement('hidden', 'id', (int) $this->_customdata['cmid']);

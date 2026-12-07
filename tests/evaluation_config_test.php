@@ -25,10 +25,11 @@
 namespace assignfeedback_aicorrection;
 
 /**
+ * Tests evaluation configuration normalisation and validation.
+ *
  * @covers \assignfeedback_aicorrection\evaluation_config
  */
 final class evaluation_config_test extends \advanced_testcase {
-
     /**
      * The legacy/default path remains standard and fully explicit.
      *
@@ -159,7 +160,8 @@ final class evaluation_config_test extends \advanced_testcase {
             'subtype' => 'assignfeedback',
             'plugin' => 'aicorrection',
         ];
-        foreach ([
+        foreach (
+            [
             'promptmode' => 'custom',
             'projecttype' => 'case_study',
             'evaluationobjective' => 'Avaliar o estudo de caso.',
@@ -169,7 +171,8 @@ final class evaluation_config_test extends \advanced_testcase {
                 'description' => 'Profundidade da análise.',
                 'weight_bps' => 10000,
             ]]),
-        ] as $name => $value) {
+            ] as $name => $value
+        ) {
             $DB->insert_record('assign_plugin_config', (object) ($base + [
                 'name' => $name,
                 'value' => $value,

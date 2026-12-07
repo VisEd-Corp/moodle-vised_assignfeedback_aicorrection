@@ -30,7 +30,6 @@ defined('MOODLE_INTERNAL') || die();
  * Grants short-lived access to exactly one simulation PDF.
  */
 final class simulation_file_token {
-
     /** Token lifetime allows the remote queue to start after a short delay. */
     private const TTL = 1800;
 
@@ -77,10 +76,12 @@ final class simulation_file_token {
 
         $decoded = self::decode($payload);
         $data = $decoded === null ? null : json_decode($decoded, true);
-        if (!is_array($data)
+        if (
+            !is_array($data)
                 || empty($data['simulationid'])
                 || empty($data['exp'])
-                || (int) $data['exp'] < time()) {
+                || (int) $data['exp'] < time()
+        ) {
             return null;
         }
 
@@ -101,12 +102,22 @@ final class simulation_file_token {
             . rawurlencode(self::issue($simulationid));
     }
 
-    /** @param string $value @return string */
+    /**
+     * Encode binary/raw payload into URL-safe base64.
+     *
+     * @param string $value
+     * @return string
+     */
     private static function encode(string $value): string {
         return rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
     }
 
-    /** @param string $value @return string|null */
+    /**
+     * Decode URL-safe base64 payload.
+     *
+     * @param string $value
+     * @return string|null
+     */
     private static function decode(string $value): ?string {
         $padding = strlen($value) % 4;
         if ($padding !== 0) {

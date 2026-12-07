@@ -35,7 +35,6 @@ defined('MOODLE_INTERNAL') || die();
  * writes AI scores back to SCORM tracking and Gradebook.
  */
 final class scorm_paper_bridge {
-
     /**
      * Event observer callback for \mod_scorm\event\status_submitted and \mod_scorm\event\scoreraw_submitted.
      *
@@ -297,8 +296,8 @@ final class scorm_paper_bridge {
     /**
      * Extract structured Paper fields from SCORM 1.2 CMI elements if the attempt has been submitted.
      *
-     * @param array<string, string> $cmi
-     * @return array<string, mixed>|null Null if not a submitted SCORM Paper attempt.
+     * @param array $cmi
+     * @return array|null Null if not a submitted SCORM Paper attempt.
      */
     public static function extract_paper_data(array $cmi): ?array {
         $status = strtolower(trim((string) ($cmi['cmi.core.lesson_status'] ?? $cmi['cmi.completion_status'] ?? '')));
@@ -607,6 +606,12 @@ final class scorm_paper_bridge {
 
     /**
      * Upsert a single CMI element value in Moodle 4.3+/5.x {scorm_scoes_value}.
+     *
+     * @param int $attemptid
+     * @param int $scoid
+     * @param string $elementname
+     * @param string $value
+     * @return void
      */
     private static function upsert_scorm_value(int $attemptid, int $scoid, string $elementname, string $value): void {
         global $DB;
@@ -643,7 +648,7 @@ final class scorm_paper_bridge {
      *
      * @param \stdClass $scorm
      * @param \stdClass|false|null $user
-     * @param array<string, mixed> $paper
+     * @param array $paper
      * @return string Raw PDF bytes.
      */
     public static function build_paper_pdf(\stdClass $scorm, $user, array $paper): string {
@@ -695,7 +700,7 @@ final class scorm_paper_bridge {
      * Render structured text sections into a multi-page %PDF-1.4 document with valid xref table.
      *
      * @param string $docheading
-     * @param array<string, string> $sections
+     * @param array $sections
      * @return string
      */
     public static function render_sections_to_pdf(string $docheading, array $sections): string {

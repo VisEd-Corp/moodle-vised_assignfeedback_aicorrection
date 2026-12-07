@@ -24,7 +24,6 @@ namespace assignfeedback_aicorrection;
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class simulation_test extends \advanced_testcase {
-
     /** @var \stdClass */
     private $assignment;
 
@@ -34,7 +33,11 @@ final class simulation_test extends \advanced_testcase {
     /** @var int */
     private $simulationid;
 
-    /** Create an assignment and one pending simulation. */
+    /**
+     * Create an assignment and one pending simulation.
+     *
+     * @return void
+     */
     protected function setUp(): void {
         global $DB;
 
@@ -48,7 +51,7 @@ final class simulation_test extends \advanced_testcase {
         ]);
 
         $config = evaluation_config::defaults();
-        $this->simulationid = $DB->insert_record('assignfeedback_aicsim', (object) [
+        $this->simulationid = $DB->insert_record('assignfeedback_aicorrection_sim', (object) [
             'assignment' => $this->assignment->id,
             'userid' => $this->teacher->id,
             'jobid' => 'simulation-job-1',
@@ -60,7 +63,11 @@ final class simulation_test extends \advanced_testcase {
         ]);
     }
 
-    /** A simulation callback stores preview data without creating a grade. */
+    /**
+     * Verify a simulation callback stores preview data without creating a grade.
+     *
+     * @return void
+     */
     public function test_completed_simulation_never_creates_student_grade(): void {
         global $DB;
 
@@ -86,14 +93,18 @@ final class simulation_test extends \advanced_testcase {
         $this->assertSame('updated', $result);
         $this->assertSame($before, $DB->count_records('assign_grades'));
 
-        $stored = $DB->get_record('assignfeedback_aicsim', ['id' => $this->simulationid]);
+        $stored = $DB->get_record('assignfeedback_aicorrection_sim', ['id' => $this->simulationid]);
         $this->assertSame('completed', $stored->status);
         $this->assertEquals(84.0, $stored->grade100);
         $this->assertSame('<p>Simulation feedback</p>', $stored->feedbackhtml);
         $this->assertSame('runtime-hash', $stored->runtimefingerprint);
     }
 
-    /** A callback cannot cross assignment or job boundaries. */
+    /**
+     * Verify a callback cannot cross assignment or job boundaries.
+     *
+     * @return void
+     */
     public function test_simulation_callback_rejects_mismatched_job(): void {
         global $DB;
 
@@ -108,13 +119,17 @@ final class simulation_test extends \advanced_testcase {
 
         $this->assertSame('notfound', $result);
         $this->assertSame('awaitingcorrection', $DB->get_field(
-            'assignfeedback_aicsim',
+            'assignfeedback_aicorrection_sim',
             'status',
             ['id' => $this->simulationid]
         ));
     }
 
-    /** A callback without a service job identifier is never accepted. */
+    /**
+     * Verify a callback without a service job identifier is never accepted.
+     *
+     * @return void
+     */
     public function test_simulation_callback_rejects_empty_job(): void {
         global $DB;
 
@@ -128,20 +143,28 @@ final class simulation_test extends \advanced_testcase {
 
         $this->assertSame('notfound', $result);
         $this->assertSame('awaitingcorrection', $DB->get_field(
-            'assignfeedback_aicsim',
+            'assignfeedback_aicorrection_sim',
             'status',
             ['id' => $this->simulationid]
         ));
     }
 
-    /** Simulation download tokens are scoped and tamper evident. */
+    /**
+     * Verify simulation download tokens are scoped and tamper evident.
+     *
+     * @return void
+     */
     public function test_simulation_file_token_round_trip(): void {
         $token = simulation_file_token::issue($this->simulationid);
         $this->assertSame($this->simulationid, simulation_file_token::verify($token));
         $this->assertNull(simulation_file_token::verify($token . 'tampered'));
     }
 
-    /** The native scheduled worker is visible with its own translated name. */
+    /**
+     * Verify the native scheduled worker is visible with its own translated name.
+     *
+     * @return void
+     */
     public function test_native_worker_has_name(): void {
         $task = new \assignfeedback_aicorrection\task\process_correction_queue();
         $this->assertSame(

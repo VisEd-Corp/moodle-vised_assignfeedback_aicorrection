@@ -28,10 +28,11 @@ use assignfeedback_aicorrection\task\submit_correction;
 use core\task\manager;
 
 /**
+ * Tests webhook verification and callback handling.
+ *
  * @covers \assignfeedback_aicorrection\webhook_handler
  */
 final class webhook_handler_test extends \advanced_testcase {
-
     /**
      * A temporary provider failure is retried instead of becoming terminal.
      */

@@ -23,6 +23,7 @@
  */
 
 // phpcs:disable moodle.Files.RequireLogin.Missing
+// phpcs:disable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 define('NO_MOODLE_COOKIES', true);
 define('NO_DEBUG_DISPLAY', true);
 
@@ -31,7 +32,12 @@ require_once(__DIR__ . '/bootstrap.php');
 use assignfeedback_aicorrection\simulation_manager;
 use assignfeedback_aicorrection\webhook_handler;
 
-/** @param int $status @param string $result */
+/**
+ * Send JSON webhook response and terminate execution.
+ *
+ * @param int $status HTTP status code
+ * @param string $result Machine-readable outcome code
+ */
 function assignfeedback_aicorrection_simulation_respond(int $status, string $result): void {
     header('Content-Type: application/json');
     http_response_code($status);

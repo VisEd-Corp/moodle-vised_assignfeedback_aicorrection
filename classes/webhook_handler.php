@@ -32,7 +32,6 @@ defined('MOODLE_INTERNAL') || die();
  * Kept out of webhook.php so it can be exercised without an HTTP request.
  */
 class webhook_handler {
-
     /** Signature header prefix used by the service. */
     private const SIGNATURE_PREFIX = 'sha256=';
 
@@ -155,9 +154,11 @@ class webhook_handler {
         // currently keeps criteria_results inside analysis_data. Persist both
         // under one local field so the Moodle UI can render either contract.
         $itemscores = $payload['item_scores'] ?? null;
-        if ($itemscores === null
+        if (
+            $itemscores === null
                 && is_array($analysisdata)
-                && isset($analysisdata['criteria_results'])) {
+                && isset($analysisdata['criteria_results'])
+        ) {
             $itemscores = $analysisdata['criteria_results'];
         }
 
@@ -187,9 +188,11 @@ class webhook_handler {
 
         // Publishing is only automatic in Autocorrected mode. In Supervised the
         // result waits for a teacher, which is the default.
-        if ($grade100 !== null
+        if (
+            $grade100 !== null
             && helper::assignment_mode((int) $correction->assignment)
-                === helper::MODE_AUTO) {
+                === helper::MODE_AUTO
+        ) {
             self::publish_grade($correction, (float) $grade100);
             activity_logger::record(
                 'autocorrection_published',

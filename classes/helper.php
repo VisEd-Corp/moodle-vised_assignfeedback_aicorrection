@@ -30,7 +30,6 @@ defined('MOODLE_INTERNAL') || die();
  * Configuration and lookup helpers used by the observer, task and webhook.
  */
 class helper {
-
     /** Plugin component name. */
     public const COMPONENT = 'assignfeedback_aicorrection';
 

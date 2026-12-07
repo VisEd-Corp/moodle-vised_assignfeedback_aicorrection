@@ -30,7 +30,6 @@ defined('MOODLE_INTERNAL') || die();
  * Stores and dispatches simulations without touching assignment attempts.
  */
 final class simulation_manager {
-
     /** Component file area containing teacher-provided sample PDFs. */
     public const FILEAREA = 'simulation';
 
@@ -69,7 +68,7 @@ final class simulation_manager {
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
         );
         $now = time();
-        $simulationid = $DB->insert_record('assignfeedback_aicsim', (object) [
+        $simulationid = $DB->insert_record('assignfeedback_aicorrection_sim', (object) [
             'assignment' => $assignmentid,
             'userid' => $userid,
             'status' => 'queued',
@@ -107,7 +106,7 @@ final class simulation_manager {
         $file = self::get_file($simulationid, $contextid);
         if (!$file) {
             self::fail($simulationid, get_string('error_simulationpdfrequired', helper::COMPONENT));
-            return $DB->get_record('assignfeedback_aicsim', ['id' => $simulationid], '*', MUST_EXIST);
+            return $DB->get_record('assignfeedback_aicorrection_sim', ['id' => $simulationid], '*', MUST_EXIST);
         }
 
         $assignment = $DB->get_record('assign', ['id' => $assignmentid], 'id, course', MUST_EXIST);
@@ -128,7 +127,7 @@ final class simulation_manager {
         try {
             $response = (new service_client())->submit_simulation($payload);
             $current = $DB->get_record(
-                'assignfeedback_aicsim',
+                'assignfeedback_aicorrection_sim',
                 ['id' => $simulationid],
                 '*',
                 MUST_EXIST
@@ -141,7 +140,7 @@ final class simulation_manager {
             if ($current->status === 'queued') {
                 $update->status = 'awaitingcorrection';
             }
-            $DB->update_record('assignfeedback_aicsim', $update);
+            $DB->update_record('assignfeedback_aicorrection_sim', $update);
         } catch (\Throwable $e) {
             $message = $e instanceof \moodle_exception && !empty($e->debuginfo)
                 ? $e->debuginfo
@@ -149,7 +148,7 @@ final class simulation_manager {
             self::fail($simulationid, $message);
         }
 
-        return $DB->get_record('assignfeedback_aicsim', ['id' => $simulationid], '*', MUST_EXIST);
+        return $DB->get_record('assignfeedback_aicorrection_sim', ['id' => $simulationid], '*', MUST_EXIST);
     }
 
     /**
@@ -171,7 +170,7 @@ final class simulation_manager {
         }
 
         $simulation = $DB->get_record(
-            'assignfeedback_aicsim',
+            'assignfeedback_aicorrection_sim',
             ['id' => $simulationid],
             '*',
             IGNORE_MISSING
@@ -181,9 +180,11 @@ final class simulation_manager {
         }
 
         $jobid = (string) ($payload['job_id'] ?? '');
-        if ($jobid === ''
+        if (
+            $jobid === ''
                 || (!empty($simulation->jobid) && $jobid !== $simulation->jobid)
-                || (int) ($payload['assignment_id'] ?? 0) !== (int) $simulation->assignment) {
+                || (int) ($payload['assignment_id'] ?? 0) !== (int) $simulation->assignment
+        ) {
             return 'notfound';
         }
 
@@ -197,7 +198,7 @@ final class simulation_manager {
             $grade100 = (float) $payload['score'] * 10;
         }
 
-        $DB->update_record('assignfeedback_aicsim', (object) [
+        $DB->update_record('assignfeedback_aicorrection_sim', (object) [
             'id' => $simulationid,
             'jobid' => $jobid,
             'status' => $status,
@@ -274,13 +275,13 @@ final class simulation_manager {
     private static function fail(int $simulationid, string $message): void {
         global $DB;
 
-        $DB->update_record('assignfeedback_aicsim', (object) [
+        $DB->update_record('assignfeedback_aicorrection_sim', (object) [
             'id' => $simulationid,
             'status' => 'failed',
             'errormessage' => $message,
             'timemodified' => time(),
         ]);
-        $simulation = $DB->get_record('assignfeedback_aicsim', ['id' => $simulationid]);
+        $simulation = $DB->get_record('assignfeedback_aicorrection_sim', ['id' => $simulationid]);
         if ($simulation) {
             activity_logger::record(
                 'simulation_failed',

@@ -32,7 +32,6 @@ defined('MOODLE_INTERNAL') || die();
  * @covers \assignfeedback_aicorrection\queue_manager
  */
 final class queue_manager_test extends \advanced_testcase {
-
     public function test_normalize_status_and_presentation(): void {
         $this->assertSame('processing', queue_manager::normalize_status('awaitingcorrection'));
         $this->assertSame('pending_publication', queue_manager::normalize_status('completed'));

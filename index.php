@@ -22,7 +22,9 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+// phpcs:disable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 require_once(__DIR__ . '/bootstrap.php');
+// phpcs:enable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 
 $cmid = optional_param('id', 0, PARAM_INT);
 $params = $cmid > 0 ? ['id' => $cmid] : [];

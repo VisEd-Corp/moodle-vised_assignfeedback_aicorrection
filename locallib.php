@@ -43,7 +43,6 @@ define('ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED', 'supervised');
  * Attempts. The service is explicit about this and never sends those fields.
  */
 class assign_feedback_aicorrection extends assign_feedback_plugin {
-
     /**
      * Get the name of the plugin, as shown in the UI.
      *
@@ -221,8 +220,8 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
         );
 
         $pointelements = [];
-        foreach (\assignfeedback_aicorrection\evaluation_config::standard_section_fields()
-                as $field => $canonical) {
+        $sectionfields = \assignfeedback_aicorrection\evaluation_config::standard_section_fields();
+        foreach ($sectionfields as $field => $canonical) {
             $name = 'assignfeedback_aicorrection_points_' . $field;
             $pointelements[] = $mform->createElement(
                 'text',
@@ -381,9 +380,11 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
         // When selected, make Moodle's native attempt workflow match the two
         // review actions exposed by this plugin. The teacher can opt out and
         // manage these core settings manually.
-        if (!empty($data->assignfeedback_aicorrection_enabled)
-                && $retryworkflow
-                && $this->assignment->has_instance()) {
+        if (
+            !empty($data->assignfeedback_aicorrection_enabled)
+            && $retryworkflow
+            && $this->assignment->has_instance()
+        ) {
             $instance = $this->assignment->get_instance();
             $DB->update_record('assign', (object) [
                 'id' => $instance->id,
@@ -465,9 +466,11 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
 
         // A supervised result is private until a teacher explicitly publishes
         // it. Teachers still get the status and full review surface.
-        if (!$isteacher
-                && $correction->status === 'completed'
-                && $this->publication_mode() === ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED) {
+        if (
+            !$isteacher
+            && $correction->status === 'completed'
+            && $this->publication_mode() === ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED
+        ) {
             $showviewlink = false;
             return html_writer::span(
                 get_string('status_awaitingreview', 'assignfeedback_aicorrection'),
@@ -514,9 +517,11 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
         }
 
         $isteacher = has_capability('mod/assign:grade', $this->assignment->get_context());
-        if (!$isteacher
-                && $correction->status === 'completed'
-                && $this->publication_mode() === ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED) {
+        if (
+            !$isteacher
+            && $correction->status === 'completed'
+            && $this->publication_mode() === ASSIGNFEEDBACK_AICORRECTION_MODE_SUPERVISED
+        ) {
             return html_writer::div(
                 get_string('awaitingreviewstudent', 'assignfeedback_aicorrection'),
                 'alert alert-info'
@@ -588,23 +593,28 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
                 'assignfeedback_aicorrection_reviewactions',
                 '',
                 html_writer::div(
-                    html_writer::tag('button',
-                        get_string('publishreviewedbutton', 'assignfeedback_aicorrection'), [
+                    html_writer::tag(
+                        'button',
+                        get_string('publishreviewedbutton', 'assignfeedback_aicorrection'),
+                        [
                             'type' => 'button',
                             'class' => 'btn btn-primary',
                             'data-ai-review-action' => 'publish',
-                        ])
+                        ]
+                    )
                     . ' '
-                    . html_writer::tag('button',
-                        get_string('publishretrybutton', 'assignfeedback_aicorrection'), [
+                    . html_writer::tag(
+                        'button',
+                        get_string('publishretrybutton', 'assignfeedback_aicorrection'),
+                        [
                             'type' => 'button',
                             'class' => 'btn btn-outline-primary',
                             'data-ai-review-action' => 'retry',
-                        ]),
+                        ]
+                    ),
                     'd-flex flex-wrap gap-2'
                 )
             );
-
         }
 
         if ($canrecorrect) {
@@ -682,8 +692,7 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
             $reviewaction = 'publish';
         }
 
-        if (in_array($reviewaction, ['publish', 'retry'], true)
-                && $correction->grade100 !== null) {
+        if (in_array($reviewaction, ['publish', 'retry'], true) && $correction->grade100 !== null) {
             if (!empty($data->assignfeedback_aicorrection_useaiscore)) {
                 $maxgrade = (float) $this->assignment->get_instance()->grade;
                 if ($maxgrade > 0) {
@@ -838,8 +847,8 @@ class assign_feedback_aicorrection extends assign_feedback_plugin {
             'assignfeedback_aicorrection',
             ['assignment' => $assignmentid]
         );
-        $DB->delete_records('assignfeedback_aicsim', ['assignment' => $assignmentid]);
-        $DB->delete_records('assignfeedback_ailog', ['assignment' => $assignmentid]);
+        $DB->delete_records('assignfeedback_aicorrection_sim', ['assignment' => $assignmentid]);
+        $DB->delete_records('assignfeedback_aicorrection_log', ['assignment' => $assignmentid]);
         get_file_storage()->delete_area_files(
             $this->assignment->get_context()->id,
             'assignfeedback_aicorrection',

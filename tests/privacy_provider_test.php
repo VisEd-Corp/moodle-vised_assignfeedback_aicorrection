@@ -32,10 +32,11 @@ use core_privacy\local\request\writer;
 use mod_assign\privacy\assign_plugin_request_data;
 
 /**
+ * Tests Privacy API metadata, export, and deletion.
+ *
  * @covers \assignfeedback_aicorrection\privacy\provider
  */
 final class privacy_provider_test extends \core_privacy\tests\provider_testcase {
-
     /**
      * Ensure get_metadata declares every table, core_files link, and external service.
      */
@@ -47,8 +48,8 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $names = array_map(static fn($item) => $item->get_name(), $items);
 
         $this->assertContains('assignfeedback_aicorrection', $names);
-        $this->assertContains('assignfeedback_aicsim', $names);
-        $this->assertContains('assignfeedback_ailog', $names);
+        $this->assertContains('assignfeedback_aicorrection_sim', $names);
+        $this->assertContains('assignfeedback_aicorrection_log', $names);
         $this->assertContains('core_files', $names);
         $this->assertContains('aicorrectionservice', $names);
     }
@@ -117,7 +118,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             'timemodified' => $now,
         ]);
 
-        $sim1id = (int) $DB->insert_record('assignfeedback_aicsim', (object) [
+        $sim1id = (int) $DB->insert_record('assignfeedback_aicorrection_sim', (object) [
             'assignment' => $assignmodule->id,
             'userid' => $teacher->id,
             'status' => 'completed',
@@ -139,7 +140,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             'filename' => 'sample.pdf',
         ], '%PDF-1.4 dummy');
 
-        $DB->insert_record('assignfeedback_ailog', (object) [
+        $DB->insert_record('assignfeedback_aicorrection_log', (object) [
             'assignment' => $assignmodule->id,
             'userid' => $student1->id,
             'actorid' => $teacher->id,
@@ -150,7 +151,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             'detailsjson' => '{}',
             'timecreated' => $now,
         ]);
-        $DB->insert_record('assignfeedback_ailog', (object) [
+        $DB->insert_record('assignfeedback_aicorrection_log', (object) [
             'assignment' => $assignmodule->id,
             'userid' => $student2->id,
             'actorid' => $teacher->id,
@@ -202,14 +203,14 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         provider::delete_feedback_for_grade($delgrade);
         $this->assertFalse($DB->record_exists('assignfeedback_aicorrection', ['grade' => $grade1id]));
         $this->assertTrue($DB->record_exists('assignfeedback_aicorrection', ['grade' => $grade2id]));
-        $this->assertFalse($DB->record_exists('assignfeedback_ailog', ['userid' => $student1->id]));
+        $this->assertFalse($DB->record_exists('assignfeedback_aicorrection_log', ['userid' => $student1->id]));
 
         // Delete remaining teacher simulation/logs via delete_feedback_for_grades.
         $delgrades = new assign_plugin_request_data($context, $assign);
         $delgrades->set_userids([(int) $teacher->id]);
         $delgrades->populate_submissions_and_grades();
         provider::delete_feedback_for_grades($delgrades);
-        $this->assertFalse($DB->record_exists('assignfeedback_aicsim', ['id' => $sim1id]));
+        $this->assertFalse($DB->record_exists('assignfeedback_aicorrection_sim', ['id' => $sim1id]));
         $this->assertEmpty($fs->get_area_files(
             $context->id,
             'assignfeedback_aicorrection',
@@ -222,6 +223,6 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         // Delete all remaining records for context.
         provider::delete_feedback_for_context(new assign_plugin_request_data($context, $assign));
         $this->assertEquals(0, $DB->count_records('assignfeedback_aicorrection', ['assignment' => $assignmodule->id]));
-        $this->assertEquals(0, $DB->count_records('assignfeedback_ailog', ['assignment' => $assignmodule->id]));
+        $this->assertEquals(0, $DB->count_records('assignfeedback_aicorrection_log', ['assignment' => $assignmodule->id]));
     }
 }

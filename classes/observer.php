@@ -33,7 +33,6 @@ defined('MOODLE_INTERNAL') || die();
  * Reacts to assignment submissions.
  */
 class observer {
-
     /** Database value used by mod_assign for an assessable submission. */
     private const STATUS_SUBMITTED = 'submitted';
 
@@ -302,7 +301,7 @@ class observer {
         );
 
         $subid = (int) $submission->id;
-        \core\shutdown_manager::register_function(static function(int $id): void {
+        \core\shutdown_manager::register_function(static function (int $id): void {
             if (function_exists('fastcgi_finish_request')) {
                 @fastcgi_finish_request();
             }
@@ -338,7 +337,7 @@ class observer {
      * Create or reset the feedback row so both roles can see the queue state.
      *
      * @param \stdClass $submission
-     * @param array<string, mixed> $evaluationconfig
+     * @param array $evaluationconfig
      * @return void
      */
     private static function record_pending(\stdClass $submission, array $evaluationconfig): void {

@@ -2,6 +2,37 @@
     Teacher-only correction simulation result.
 
     @template assignfeedback_aicorrection/simulation
+
+    Example context (json):
+    {
+        "statusclass": "success",
+        "status": "Completed",
+        "hasscore": true,
+        "score": 88,
+        "pending": false,
+        "failed": false,
+        "error": "",
+        "hasfeedback": true,
+        "feedback": "<p>Simulation analysis summary.</p>",
+        "hascriteria": true,
+        "criteria": [
+            {
+                "name": "Clarity",
+                "score": 9,
+                "maximum": 10,
+                "hasfeedback": true,
+                "feedback": "Well supported."
+            }
+        ],
+        "jobid": "sim-job-001",
+        "confighash": "cfg-hash-01",
+        "serviceconfighash": "srv-hash-01",
+        "runtimefingerprint": "rt-01",
+        "approvalhash": "app-01",
+        "hasprocessingtime": true,
+        "processingtime": "14.2",
+        "configjson": "{}"
+    }
 }}
 <section class="assignfeedback-aicorrection-card mb-4" aria-label="{{#str}}simulationresult, assignfeedback_aicorrection{{/str}}">
     <div class="assignfeedback-aicorrection-card__header">

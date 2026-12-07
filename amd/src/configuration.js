@@ -39,10 +39,30 @@ define([], function() {
         objective: 'Evaluate the academic paper for clear argumentation, evidence, structure, conclusions and references.',
         instructions: 'Give specific, evidence-based feedback for every scored criterion.',
         rubric: [
-            {id: 'introduction', name: 'Introduction', description: 'Clarity of the topic, problem, purpose and scope.', weight_bps: 1500},
-            {id: 'development', name: 'Development and analysis', description: 'Depth, coherence, evidence and critical analysis.', weight_bps: 6000},
-            {id: 'conclusion', name: 'Conclusion', description: 'Synthesis of findings and alignment with the stated objective.', weight_bps: 2000},
-            {id: 'references', name: 'References', description: 'Quality, consistency and appropriate use of references.', weight_bps: 500},
+            {
+                id: 'introduction',
+                name: 'Introduction',
+                description: 'Clarity of the topic, problem, purpose and scope.',
+                weight_bps: 1500,
+            },
+            {
+                id: 'development',
+                name: 'Development and analysis',
+                description: 'Depth, coherence, evidence and critical analysis.',
+                weight_bps: 6000,
+            },
+            {
+                id: 'conclusion',
+                name: 'Conclusion',
+                description: 'Synthesis of findings and alignment with the stated objective.',
+                weight_bps: 2000,
+            },
+            {
+                id: 'references',
+                name: 'References',
+                description: 'Quality, consistency and appropriate use of references.',
+                weight_bps: 500,
+            },
         ],
     };
 

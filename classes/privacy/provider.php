@@ -44,7 +44,6 @@ class provider implements
     \core_privacy\local\metadata\provider,
     \mod_assign\privacy\assignfeedback_provider,
     \mod_assign\privacy\assignfeedback_user_provider {
-
     /**
      * Describe the data held and transmitted.
      *
@@ -68,33 +67,33 @@ class provider implements
         );
 
         $collection->add_database_table(
-            'assignfeedback_aicsim',
+            'assignfeedback_aicorrection_sim',
             [
-                'userid' => 'privacy:metadata:assignfeedback_aicsim:userid',
-                'feedbackhtml' => 'privacy:metadata:assignfeedback_aicsim:feedbackhtml',
-                'itemscores' => 'privacy:metadata:assignfeedback_aicsim:itemscores',
-                'timecreated' => 'privacy:metadata:assignfeedback_aicsim:timecreated',
-                'timemodified' => 'privacy:metadata:assignfeedback_aicsim:timemodified',
+                'userid' => 'privacy:metadata:assignfeedback_aicorrection_sim:userid',
+                'feedbackhtml' => 'privacy:metadata:assignfeedback_aicorrection_sim:feedbackhtml',
+                'itemscores' => 'privacy:metadata:assignfeedback_aicorrection_sim:itemscores',
+                'timecreated' => 'privacy:metadata:assignfeedback_aicorrection_sim:timecreated',
+                'timemodified' => 'privacy:metadata:assignfeedback_aicorrection_sim:timemodified',
             ],
-            'privacy:metadata:assignfeedback_aicsim'
+            'privacy:metadata:assignfeedback_aicorrection_sim'
         );
 
         $collection->add_database_table(
-            'assignfeedback_ailog',
+            'assignfeedback_aicorrection_log',
             [
-                'userid' => 'privacy:metadata:assignfeedback_ailog:userid',
-                'actorid' => 'privacy:metadata:assignfeedback_ailog:actorid',
-                'message' => 'privacy:metadata:assignfeedback_ailog:message',
-                'detailsjson' => 'privacy:metadata:assignfeedback_ailog:detailsjson',
-                'timecreated' => 'privacy:metadata:assignfeedback_ailog:timecreated',
+                'userid' => 'privacy:metadata:assignfeedback_aicorrection_log:userid',
+                'actorid' => 'privacy:metadata:assignfeedback_aicorrection_log:actorid',
+                'message' => 'privacy:metadata:assignfeedback_aicorrection_log:message',
+                'detailsjson' => 'privacy:metadata:assignfeedback_aicorrection_log:detailsjson',
+                'timecreated' => 'privacy:metadata:assignfeedback_aicorrection_log:timecreated',
             ],
-            'privacy:metadata:assignfeedback_ailog'
+            'privacy:metadata:assignfeedback_aicorrection_log'
         );
 
         $collection->add_subsystem_link(
             'core_files',
             [],
-            'privacy:metadata:assignfeedback_aicsim:samplefile'
+            'privacy:metadata:assignfeedback_aicorrection_sim:samplefile'
         );
 
         // The submission leaves Moodle, so it has to be declared as an external
@@ -127,7 +126,7 @@ class provider implements
                   FROM {context} ctx
                   JOIN {course_modules} cm ON cm.id = ctx.instanceid AND ctx.contextlevel = :contextlevel
                   JOIN {modules} m ON m.id = cm.module AND m.name = 'assign'
-                  JOIN {assignfeedback_aicsim} sim ON sim.assignment = cm.instance
+                  JOIN {assignfeedback_aicorrection_sim} sim ON sim.assignment = cm.instance
                  WHERE sim.userid = :userid";
         $contextlist->add_from_sql($sql, [
             'contextlevel' => CONTEXT_MODULE,
@@ -138,7 +137,7 @@ class provider implements
                      FROM {context} ctx
                      JOIN {course_modules} cm ON cm.id = ctx.instanceid AND ctx.contextlevel = :contextlevel
                      JOIN {modules} m ON m.id = cm.module AND m.name = 'assign'
-                     JOIN {assignfeedback_ailog} l ON l.assignment = cm.instance
+                     JOIN {assignfeedback_aicorrection_log} l ON l.assignment = cm.instance
                     WHERE l.userid = :userid OR l.actorid = :actorid";
         $contextlist->add_from_sql($logsql, [
             'contextlevel' => CONTEXT_MODULE,
@@ -168,7 +167,7 @@ class provider implements
         ]);
 
         $logsql = "SELECT DISTINCT l.userid
-                     FROM {assignfeedback_ailog} l
+                     FROM {assignfeedback_aicorrection_log} l
                     WHERE l.assignment = :assignment
                       AND l.actorid = :teacherid
                       AND l.userid IS NOT NULL
@@ -196,20 +195,20 @@ class provider implements
         ];
 
         $simsql = "SELECT sim.userid
-                     FROM {assignfeedback_aicsim} sim
+                     FROM {assignfeedback_aicorrection_sim} sim
                      JOIN {course_modules} cm ON cm.instance = sim.assignment AND cm.id = :cmid
                      JOIN {modules} m ON m.id = cm.module AND m.name = 'assign'";
         $userlist->add_from_sql('userid', $simsql, $params);
 
         $logusersql = "SELECT l.userid
-                         FROM {assignfeedback_ailog} l
+                         FROM {assignfeedback_aicorrection_log} l
                          JOIN {course_modules} cm ON cm.instance = l.assignment AND cm.id = :cmid
                          JOIN {modules} m ON m.id = cm.module AND m.name = 'assign'
                         WHERE l.userid IS NOT NULL";
         $userlist->add_from_sql('userid', $logusersql, $params);
 
         $logactorsql = "SELECT l.actorid
-                          FROM {assignfeedback_ailog} l
+                          FROM {assignfeedback_aicorrection_log} l
                           JOIN {course_modules} cm ON cm.instance = l.assignment AND cm.id = :cmid
                           JOIN {modules} m ON m.id = cm.module AND m.name = 'assign'
                          WHERE l.actorid IS NOT NULL";
@@ -265,7 +264,7 @@ class provider implements
         }
 
         $simulations = $DB->get_records(
-            'assignfeedback_aicsim',
+            'assignfeedback_aicorrection_sim',
             ['assignment' => $assignid, 'userid' => $userid],
             'id ASC'
         );
@@ -296,7 +295,7 @@ class provider implements
         }
 
         $logs = $DB->get_records_select(
-            'assignfeedback_ailog',
+            'assignfeedback_aicorrection_log',
             'assignment = :assignment AND (userid = :userid OR actorid = :actorid)',
             ['assignment' => $assignid, 'userid' => $userid, 'actorid' => $userid],
             'timecreated ASC, id ASC'
@@ -335,8 +334,8 @@ class provider implements
 
         $assignmentid = (int) $requestdata->get_assignid();
         $DB->delete_records('assignfeedback_aicorrection', ['assignment' => $assignmentid]);
-        $DB->delete_records('assignfeedback_aicsim', ['assignment' => $assignmentid]);
-        $DB->delete_records('assignfeedback_ailog', ['assignment' => $assignmentid]);
+        $DB->delete_records('assignfeedback_aicorrection_sim', ['assignment' => $assignmentid]);
+        $DB->delete_records('assignfeedback_aicorrection_log', ['assignment' => $assignmentid]);
         get_file_storage()->delete_area_files(
             $requestdata->get_context()->id,
             'assignfeedback_aicorrection',
@@ -356,13 +355,13 @@ class provider implements
         $grade = $requestdata->get_pluginobject();
         if ($grade && !empty($grade->id)) {
             $DB->delete_records('assignfeedback_aicorrection', ['grade' => (int) $grade->id]);
-            $DB->delete_records('assignfeedback_ailog', ['gradeid' => (int) $grade->id]);
+            $DB->delete_records('assignfeedback_aicorrection_log', ['gradeid' => (int) $grade->id]);
         }
 
         $userids = [];
         if ($requestdata->get_user() && !empty($requestdata->get_user()->id)) {
             $userids[] = (int) $requestdata->get_user()->id;
-        } elseif ($grade && !empty($grade->userid)) {
+        } else if ($grade && !empty($grade->userid)) {
             $userids[] = (int) $grade->userid;
         }
 
@@ -393,7 +392,7 @@ class provider implements
                 $gradeparams
             );
             $DB->delete_records_select(
-                'assignfeedback_ailog',
+                'assignfeedback_aicorrection_log',
                 "gradeid {$gradesql}",
                 $gradeparams
             );
@@ -431,7 +430,7 @@ class provider implements
         [$simusersql, $simparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'simu');
         $simparams['assignment'] = $assignmentid;
         $simids = $DB->get_fieldset_select(
-            'assignfeedback_aicsim',
+            'assignfeedback_aicorrection_sim',
             'id',
             "assignment = :assignment AND userid {$simusersql}",
             $simparams
@@ -447,7 +446,7 @@ class provider implements
                 );
             }
             $DB->delete_records_select(
-                'assignfeedback_aicsim',
+                'assignfeedback_aicorrection_sim',
                 "assignment = :assignment AND userid {$simusersql}",
                 $simparams
             );
@@ -457,7 +456,7 @@ class provider implements
         [$logactorsql, $logactorparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'loga');
         $logparams = ['assignment' => $assignmentid] + $loguserparams + $logactorparams;
         $DB->delete_records_select(
-            'assignfeedback_ailog',
+            'assignfeedback_aicorrection_log',
             "assignment = :assignment AND (userid {$logusersql} OR actorid {$logactorsql})",
             $logparams
         );

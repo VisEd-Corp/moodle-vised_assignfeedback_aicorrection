@@ -30,9 +30,13 @@ defined('MOODLE_INTERNAL') || die();
  * Writes a diagnostic timeline without ever interrupting the primary workflow.
  */
 final class activity_logger {
-
+    /** Informational log level. */
     public const LEVEL_INFO = 'info';
+
+    /** Warning log level. */
     public const LEVEL_WARNING = 'warning';
+
+    /** Error log level. */
     public const LEVEL_ERROR = 'error';
 
     /** Maximum JSON context stored for one event. */
@@ -47,7 +51,7 @@ final class activity_logger {
      *
      * @param string $eventtype stable machine-readable event name
      * @param string $message human-readable summary
-     * @param array<string, mixed> $context identifiers and optional details
+     * @param array $context identifiers and optional details
      * @param string $level info, warning or error
      * @return void
      */
@@ -73,7 +77,7 @@ final class activity_logger {
                 $detailsjson = json_encode(['notice' => 'Diagnostic context exceeded the storage limit.']);
             }
 
-            $DB->insert_record('assignfeedback_ailog', (object) [
+            $DB->insert_record('assignfeedback_aicorrection_log', (object) [
                 'assignment' => $assignmentid,
                 'userid' => self::nullable_id($context['userid'] ?? null),
                 'actorid' => self::nullable_id($context['actorid'] ?? null),
@@ -100,7 +104,11 @@ final class activity_logger {
         }
     }
 
-    /** @return string[] */
+    /**
+     * Supported log severity levels.
+     *
+     * @return array
+     */
     public static function levels(): array {
         return [self::LEVEL_INFO, self::LEVEL_WARNING, self::LEVEL_ERROR];
     }
@@ -132,23 +140,39 @@ final class activity_logger {
         return is_scalar($value) || $value === null ? $value : gettype($value);
     }
 
-    /** @param mixed $value @return int|null */
+    /**
+     * Normalise an optional positive record identifier to int or null.
+     *
+     * @param mixed $value
+     * @return int|null
+     */
     private static function nullable_id($value): ?int {
         $id = (int) $value;
         return $id > 0 ? $id : null;
     }
 
-    /** @param string $value @param int $length @return string */
+    /**
+     * Truncate text to a safe multibyte maximum length.
+     *
+     * @param string $value
+     * @param int $length
+     * @return string
+     */
     private static function truncate(string $value, int $length): string {
         return \core_text::substr($value, 0, $length);
     }
 
-    /** Remove bearer credentials and query strings from free-form errors. */
+    /**
+     * Remove bearer credentials and query strings from free-form errors.
+     *
+     * @param string $message
+     * @return string
+     */
     private static function sanitise_message(string $message): string {
         $message = preg_replace('/Bearer\s+[A-Za-z0-9._~+\/-]+/i', 'Bearer [redacted]', $message);
         $message = preg_replace_callback(
             '/https?:\/\/[^\s<>]+/i',
-            static function(array $match): string {
+            static function (array $match): string {
                 $parts = parse_url(rtrim($match[0], '.,;)'));
                 if (!is_array($parts) || empty($parts['host'])) {
                     return '[redacted URL]';
@@ -182,9 +206,9 @@ final class activity_logger {
      * Shared between logs.php and poll.php.
      *
      * @param int[] $assignmentids empty array returns empty dataset
-     * @param array<string, mixed> $filters keys: level, eventtype, userid, jobid, days, errorsonly, page, perpage, limitnum
-     * @param array<int, string> $assignmentlabels map of assignmentid => display label
-     * @return array<string, mixed>
+     * @param array $filters keys: level, eventtype, userid, jobid, days, errorsonly, page, perpage, limitnum
+     * @param array $assignmentlabels map of assignmentid => display label
+     * @return array
      */
     public static function query_dashboard(array $assignmentids, array $filters, array $assignmentlabels = []): array {
         global $DB;
@@ -228,7 +252,7 @@ final class activity_logger {
         if ($errorsonly || $level === self::LEVEL_ERROR) {
             $where[] = 'l.level = :level';
             $params['level'] = self::LEVEL_ERROR;
-        } elseif (in_array($level, self::levels(), true)) {
+        } else if (in_array($level, self::levels(), true)) {
             $where[] = 'l.level = :level';
             $params['level'] = $level;
         }
@@ -251,12 +275,12 @@ final class activity_logger {
         $wheresql = implode(' AND ', $where);
 
         $count = (int) $DB->count_records_sql(
-            "SELECT COUNT(1) FROM {assignfeedback_ailog} l WHERE {$wheresql}",
+            "SELECT COUNT(1) FROM {assignfeedback_aicorrection_log} l WHERE {$wheresql}",
             $params
         );
         $logs = $DB->get_records_sql(
             "SELECT l.*
-               FROM {assignfeedback_ailog} l
+               FROM {assignfeedback_aicorrection_log} l
               WHERE {$wheresql}
            ORDER BY l.timecreated DESC, l.id DESC",
             $params,
@@ -278,7 +302,7 @@ final class activity_logger {
             $asgnparams
         );
         $recentsimulations = (int) $DB->count_records_select(
-            'assignfeedback_aicsim',
+            'assignfeedback_aicorrection_sim',
             "assignment {$asgnsql} AND timecreated >= :simsince",
             $asgnparams + ['simsince' => time() - DAYSECS]
         );
@@ -286,7 +310,7 @@ final class activity_logger {
 
         $eventrecords = $DB->get_records_sql(
             "SELECT eventtype, COUNT(1) AS total
-               FROM {assignfeedback_ailog}
+               FROM {assignfeedback_aicorrection_log}
               WHERE assignment {$asgnsql}
            GROUP BY eventtype
            ORDER BY eventtype",
@@ -294,7 +318,7 @@ final class activity_logger {
         );
         $loggeduserids = $DB->get_fieldset_sql(
             "SELECT DISTINCT userid
-               FROM {assignfeedback_ailog}
+               FROM {assignfeedback_aicorrection_log}
               WHERE assignment {$asgnsql}
                 AND userid IS NOT NULL",
             $asgnparams
@@ -343,9 +367,9 @@ final class activity_logger {
     /**
      * Build summary metric cards from status counts.
      *
-     * @param array<string, \stdClass> $statuscounts
+     * @param array $statuscounts
      * @param int $recentsimulations
-     * @return array<int, array{key: string, label: string, value: int}>
+     * @return array
      */
     private static function build_status_cards(array $statuscounts, int $recentsimulations): array {
         $countstatus = static fn(string $status): int => isset($statuscounts[$status])

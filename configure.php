@@ -23,7 +23,9 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+// phpcs:disable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 require_once(__DIR__ . '/bootstrap.php');
+// phpcs:enable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 require_once($CFG->libdir . '/formslib.php');
 require_once($CFG->dirroot . '/mod/assign/locallib.php');
 
@@ -88,10 +90,8 @@ $PAGE->set_title(get_string('activitytab_configuration', helper::COMPONENT));
 $PAGE->set_heading(format_string($assignment->name));
 $PAGE->navbar->add(get_string('activitytab_configuration', helper::COMPONENT));
 
-/**
- * Helper to read/write assign_plugin_config for assignfeedback_aicorrection.
- */
-$getpluginconfig = static function(int $assignid, string $name, $default = null) use ($DB) {
+// Helper to read/write assign_plugin_config for assignfeedback_aicorrection.
+$getpluginconfig = static function (int $assignid, string $name, $default = null) use ($DB) {
     $val = $DB->get_field('assign_plugin_config', 'value', [
         'assignment' => $assignid,
         'plugin' => 'aicorrection',
@@ -101,7 +101,7 @@ $getpluginconfig = static function(int $assignid, string $name, $default = null)
     return ($val === false || $val === null) ? $default : $val;
 };
 
-$setpluginconfig = static function(int $assignid, string $name, string $value) use ($DB): void {
+$setpluginconfig = static function (int $assignid, string $name, string $value) use ($DB): void {
     $existing = $DB->get_record('assign_plugin_config', [
         'assignment' => $assignid,
         'plugin' => 'aicorrection',
@@ -208,133 +208,135 @@ echo $OUTPUT->notification(get_string('configindividualnotice', helper::COMPONEN
 if (!empty($formerrors)) {
     echo $OUTPUT->notification(implode('<br>', array_map('s', $formerrors)), 'error', false);
 }
-?>
-<div class="assignfeedback-aicorrection-queue-card p-4">
-    <h3 class="h5 mb-3"><?php echo s(format_string($course->shortname . ' — ' . $assignment->name)); ?></h3>
-    <p class="text-muted small mb-4"><?php echo s(get_string('submissionrequirements_desc', helper::COMPONENT)); ?></p>
 
-    <form method="post" action="<?php echo $baseurl->out(false); ?>">
-        <input type="hidden" name="sesskey" value="<?php echo sesskey(); ?>">
+$headingtitle = s(format_string($course->shortname . ' — ' . $assignment->name));
+$desctext = s(get_string('submissionrequirements_desc', helper::COMPONENT));
+$enabledchecked = $enabled === '1' ? ' checked' : '';
+$modesupselected = $mode === 'supervised' ? ' selected' : '';
+$modeautoselected = $mode === 'autocorrected' ? ' selected' : '';
+$promptstdselected = $promptmode === 'standard' ? ' selected' : '';
+$promptcstselected = $promptmode === 'custom' ? ' selected' : '';
+$retrychecked = $retryworkflow === '1' ? ' checked' : '';
+$stdstyle = $promptmode === 'custom' ? 'display:none;' : '';
+$cststyle = $promptmode === 'custom' ? '' : 'display:none;';
 
-        <div class="row g-3 mb-4">
-            <div class="col-md-4">
-                <div class="form-check form-switch pt-2">
-                    <input class="form-check-input" type="checkbox" id="aic_enabled" name="enabled" value="1" <?php echo $enabled === '1' ? 'checked' : ''; ?>>
-                    <label class="form-check-label fw-semibold" for="aic_enabled">
-                        <?php echo s(get_string('enabled', helper::COMPONENT)); ?>
-                    </label>
-                </div>
-                <div class="form-text text-muted"><?php echo s(get_string('enabled_help', helper::COMPONENT)); ?></div>
-            </div>
+echo '<div class="assignfeedback-aicorrection-queue-card p-4">';
+echo '<h3 class="h5 mb-3">' . $headingtitle . '</h3>';
+echo '<p class="text-muted small mb-4">' . $desctext . '</p>';
+echo '<form method="post" action="' . $baseurl->out(false) . '">';
+echo '<input type="hidden" name="sesskey" value="' . sesskey() . '">';
 
-            <div class="col-md-4">
-                <label class="form-label fw-semibold" for="aic_mode"><?php echo s(get_string('mode', helper::COMPONENT)); ?></label>
-                <select id="aic_mode" name="mode" class="form-select">
-                    <option value="supervised" <?php echo $mode === 'supervised' ? 'selected' : ''; ?>>
-                        <?php echo s(get_string('mode_supervised', helper::COMPONENT)); ?>
-                    </option>
-                    <option value="autocorrected" <?php echo $mode === 'autocorrected' ? 'selected' : ''; ?>>
-                        <?php echo s(get_string('mode_autocorrected', helper::COMPONENT)); ?>
-                    </option>
-                </select>
-            </div>
+echo '<div class="row g-3 mb-4">';
+echo '<div class="col-md-4"><div class="form-check form-switch pt-2">';
+echo '<input class="form-check-input" type="checkbox" id="aic_enabled" name="enabled" value="1"' . $enabledchecked . '>';
+echo '<label class="form-check-label fw-semibold" for="aic_enabled">'
+    . s(get_string('enabled', helper::COMPONENT)) . '</label>';
+echo '</div><div class="form-text text-muted">' . s(get_string('enabled_help', helper::COMPONENT)) . '</div></div>';
 
-            <div class="col-md-4">
-                <label class="form-label fw-semibold" for="aic_promptmode"><?php echo s(get_string('promptmode', helper::COMPONENT)); ?></label>
-                <select id="aic_promptmode" name="promptmode" class="form-select">
-                    <option value="standard" <?php echo $promptmode === 'standard' ? 'selected' : ''; ?>>
-                        <?php echo s(get_string('promptmode_standard', helper::COMPONENT)); ?>
-                    </option>
-                    <option value="custom" <?php echo $promptmode === 'custom' ? 'selected' : ''; ?>>
-                        <?php echo s(get_string('promptmode_custom', helper::COMPONENT)); ?>
-                    </option>
-                </select>
-            </div>
-        </div>
+echo '<div class="col-md-4">';
+echo '<label class="form-label fw-semibold" for="aic_mode">' . s(get_string('mode', helper::COMPONENT)) . '</label>';
+echo '<select id="aic_mode" name="mode" class="form-select">';
+echo '<option value="supervised"' . $modesupselected . '>'
+    . s(get_string('mode_supervised', helper::COMPONENT)) . '</option>';
+echo '<option value="autocorrected"' . $modeautoselected . '>'
+    . s(get_string('mode_autocorrected', helper::COMPONENT)) . '</option>';
+echo '</select></div>';
 
-        <div class="mb-4">
-            <div class="form-check">
-                <input class="form-check-input" type="checkbox" id="aic_retryworkflow" name="retryworkflow" value="1" <?php echo $retryworkflow === '1' ? 'checked' : ''; ?>>
-                <label class="form-check-label fw-semibold" for="aic_retryworkflow">
-                    <?php echo s(get_string('retryworkflow', helper::COMPONENT)); ?>
-                </label>
-                <div class="form-text text-muted"><?php echo s(get_string('retryworkflow_desc', helper::COMPONENT)); ?></div>
-            </div>
-        </div>
+echo '<div class="col-md-4">';
+echo '<label class="form-label fw-semibold" for="aic_promptmode">'
+    . s(get_string('promptmode', helper::COMPONENT)) . '</label>';
+echo '<select id="aic_promptmode" name="promptmode" class="form-select">';
+echo '<option value="standard"' . $promptstdselected . '>'
+    . s(get_string('promptmode_standard', helper::COMPONENT)) . '</option>';
+echo '<option value="custom"' . $promptcstselected . '>'
+    . s(get_string('promptmode_custom', helper::COMPONENT)) . '</option>';
+echo '</select></div>';
+echo '</div>';
 
-        <!-- Standard Prompt Configuration -->
-        <div id="assignfeedback-aicorrection-standard-section" style="<?php echo $promptmode === 'custom' ? 'display:none;' : ''; ?>">
-            <hr class="my-4">
-            <h4 class="h6 fw-bold mb-3"><?php echo s(get_string('promptmode_standard', helper::COMPONENT)); ?></h4>
+echo '<div class="mb-4"><div class="form-check">';
+echo '<input class="form-check-input" type="checkbox" id="aic_retryworkflow" name="retryworkflow" value="1"'
+    . $retrychecked . '>';
+echo '<label class="form-check-label fw-semibold" for="aic_retryworkflow">'
+    . s(get_string('retryworkflow', helper::COMPONENT)) . '</label>';
+echo '<div class="form-text text-muted">' . s(get_string('retryworkflow_desc', helper::COMPONENT)) . '</div>';
+echo '</div></div>';
 
-            <div class="mb-3">
-                <label class="form-label fw-semibold" for="aic_institution"><?php echo s(get_string('institution', helper::COMPONENT)); ?></label>
-                <input type="text" id="aic_institution" name="institution" class="form-control" maxlength="255"
-                       value="<?php echo s((string) ($evaluationconfig['institution'] ?? 'vised')); ?>">
-            </div>
+// Standard prompt configuration.
+echo '<div id="assignfeedback-aicorrection-standard-section" style="' . $stdstyle . '">';
+echo '<hr class="my-4"><h4 class="h6 fw-bold mb-3">'
+    . s(get_string('promptmode_standard', helper::COMPONENT)) . '</h4>';
+echo '<div class="mb-3">';
+echo '<label class="form-label fw-semibold" for="aic_institution">'
+    . s(get_string('institution', helper::COMPONENT)) . '</label>';
+echo '<input type="text" id="aic_institution" name="institution" class="form-control" maxlength="255" value="'
+    . s((string) ($evaluationconfig['institution'] ?? 'vised')) . '">';
+echo '</div>';
 
-            <div class="mb-3">
-                <label class="form-label fw-semibold" for="aic_additionalinstructions"><?php echo s(get_string('additionalinstructions', helper::COMPONENT)); ?></label>
-                <textarea id="aic_additionalinstructions" name="additionalinstructions" class="form-control" rows="4"><?php echo s((string) ($evaluationconfig['additional_instructions'] ?? '')); ?></textarea>
-                <div class="form-text text-muted"><?php echo s(get_string('additionalinstructions_help', helper::COMPONENT)); ?></div>
-            </div>
+echo '<div class="mb-3">';
+echo '<label class="form-label fw-semibold" for="aic_additionalinstructions">'
+    . s(get_string('additionalinstructions', helper::COMPONENT)) . '</label>';
+echo '<textarea id="aic_additionalinstructions" name="additionalinstructions" class="form-control" rows="4">'
+    . s((string) ($evaluationconfig['additional_instructions'] ?? '')) . '</textarea>';
+echo '<div class="form-text text-muted">'
+    . s(get_string('additionalinstructions_help', helper::COMPONENT)) . '</div>';
+echo '</div>';
 
-            <label class="form-label fw-semibold"><?php echo s(get_string('standardpoints', helper::COMPONENT)); ?></label>
-            <div class="form-text text-muted mb-2"><?php echo s(get_string('standardpoints_help', helper::COMPONENT)); ?></div>
-            <div class="row g-2 mb-3">
-                <?php foreach (evaluation_config::standard_section_fields() as $field => $canonical): ?>
-                    <div class="col-6 col-md-2">
-                        <label class="form-label small text-muted" for="aic_pts_<?php echo s($field); ?>">
-                            <?php echo s(get_string('section_' . $field, helper::COMPONENT)); ?>
-                        </label>
-                        <input type="number" step="0.5" min="0" max="100"
-                               id="aic_pts_<?php echo s($field); ?>"
-                               name="points_<?php echo s($field); ?>"
-                               class="form-control"
-                               value="<?php echo s((string) ($itempoints[$canonical] ?? 0)); ?>">
-                    </div>
-                <?php endforeach; ?>
-            </div>
-        </div>
+echo '<label class="form-label fw-semibold">' . s(get_string('standardpoints', helper::COMPONENT)) . '</label>';
+echo '<div class="form-text text-muted mb-2">'
+    . s(get_string('standardpoints_help', helper::COMPONENT)) . '</div>';
+echo '<div class="row g-2 mb-3">';
+foreach (evaluation_config::standard_section_fields() as $field => $canonical) {
+    echo '<div class="col-6 col-md-2">';
+    echo '<label class="form-label small text-muted" for="aic_pts_' . s($field) . '">'
+        . s(get_string('section_' . $field, helper::COMPONENT)) . '</label>';
+    echo '<input type="number" step="0.5" min="0" max="100" id="aic_pts_' . s($field) . '" '
+        . 'name="points_' . s($field) . '" class="form-control" value="'
+        . s((string) ($itempoints[$canonical] ?? 0)) . '">';
+    echo '</div>';
+}
+echo '</div></div>';
 
-        <!-- Custom Prompt Configuration -->
-        <div id="assignfeedback-aicorrection-custom-section" style="<?php echo $promptmode === 'custom' ? '' : 'display:none;'; ?>">
-            <hr class="my-4">
-            <h4 class="h6 fw-bold mb-3"><?php echo s(get_string('promptmode_custom', helper::COMPONENT)); ?></h4>
+// Custom prompt configuration.
+echo '<div id="assignfeedback-aicorrection-custom-section" style="' . $cststyle . '">';
+echo '<hr class="my-4"><h4 class="h6 fw-bold mb-3">'
+    . s(get_string('promptmode_custom', helper::COMPONENT)) . '</h4>';
+echo '<div class="mb-3">';
+echo '<label class="form-label fw-semibold" for="aic_projecttype">'
+    . s(get_string('projecttype', helper::COMPONENT)) . '</label>';
+echo '<input type="text" id="aic_projecttype" name="projecttype" class="form-control" maxlength="100" value="'
+    . s((string) ($evaluationconfig['project_type'] ?? '')) . '">';
+echo '</div>';
 
-            <div class="mb-3">
-                <label class="form-label fw-semibold" for="aic_projecttype"><?php echo s(get_string('projecttype', helper::COMPONENT)); ?></label>
-                <input type="text" id="aic_projecttype" name="projecttype" class="form-control" maxlength="100"
-                       value="<?php echo s((string) ($evaluationconfig['project_type'] ?? '')); ?>">
-            </div>
+echo '<div class="mb-3">';
+echo '<label class="form-label fw-semibold" for="aic_evaluationobjective">'
+    . s(get_string('evaluationobjective', helper::COMPONENT)) . '</label>';
+echo '<textarea id="aic_evaluationobjective" name="evaluationobjective" class="form-control" rows="3">'
+    . s((string) ($evaluationconfig['evaluation_objective'] ?? '')) . '</textarea>';
+echo '</div>';
 
-            <div class="mb-3">
-                <label class="form-label fw-semibold" for="aic_evaluationobjective"><?php echo s(get_string('evaluationobjective', helper::COMPONENT)); ?></label>
-                <textarea id="aic_evaluationobjective" name="evaluationobjective" class="form-control" rows="3"><?php echo s((string) ($evaluationconfig['evaluation_objective'] ?? '')); ?></textarea>
-            </div>
+echo '<div class="mb-3">';
+echo '<label class="form-label fw-semibold" for="aic_correctioninstructions">'
+    . s(get_string('correctioninstructions', helper::COMPONENT)) . '</label>';
+echo '<textarea id="aic_correctioninstructions" name="correctioninstructions" class="form-control" rows="4">'
+    . s((string) ($evaluationconfig['correction_instructions'] ?? '')) . '</textarea>';
+echo '</div>';
 
-            <div class="mb-3">
-                <label class="form-label fw-semibold" for="aic_correctioninstructions"><?php echo s(get_string('correctioninstructions', helper::COMPONENT)); ?></label>
-                <textarea id="aic_correctioninstructions" name="correctioninstructions" class="form-control" rows="4"><?php echo s((string) ($evaluationconfig['correction_instructions'] ?? '')); ?></textarea>
-            </div>
+$rubricpretty = s((string) json_encode(
+    $evaluationconfig['rubric'] ?? [],
+    JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+));
+echo '<div class="mb-3">';
+echo '<label class="form-label fw-semibold" for="aic_rubricjson">'
+    . s(get_string('rubricjsonlabel', helper::COMPONENT)) . '</label>';
+echo '<textarea id="aic_rubricjson" name="rubricjson" class="form-control font-monospace" rows="6">'
+    . $rubricpretty . '</textarea>';
+echo '</div></div>';
 
-            <div class="mb-3">
-                <label class="form-label fw-semibold" for="aic_rubricjson"><?php echo s(get_string('rubricjsonlabel', helper::COMPONENT)); ?></label>
-                <textarea id="aic_rubricjson" name="rubricjson" class="form-control font-monospace" rows="6"><?php
-                    echo s((string) json_encode(
-                        $evaluationconfig['rubric'] ?? [],
-                        JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-                    ));
-                ?></textarea>
-            </div>
-        </div>
+echo '<div class="mt-4 pt-2 border-top">';
+echo '<button type="submit" class="btn btn-primary">' . s(get_string('savechanges')) . '</button>';
+echo '</div></form></div>';
 
-        <div class="mt-4 pt-2 border-top">
-            <button type="submit" class="btn btn-primary"><?php echo s(get_string('savechanges')); ?></button>
-        </div>
-    </form>
-</div>
-
+echo <<<'SCRIPT'
 <script>
 (function() {
     const modeSel = document.getElementById('aic_promptmode');
@@ -353,5 +355,6 @@ if (!empty($formerrors)) {
     }
 })();
 </script>
-<?php
+SCRIPT;
+
 echo $OUTPUT->footer();

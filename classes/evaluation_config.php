@@ -34,22 +34,37 @@ defined('MOODLE_INTERNAL') || die();
  * of a delayed 422 after a student submits work.
  */
 final class evaluation_config {
-
     /** Standard institutional paper prompt. */
     public const MODE_STANDARD = 'standard';
 
     /** Teacher-defined objective and rubric. */
     public const MODE_CUSTOM = 'custom';
 
-    /** Contract limits shared with ai-correction. */
+    /** Maximum number of custom rubric criteria. */
     public const MAX_CRITERIA = 20;
+
+    /** Maximum length of project_type field. */
     public const MAX_PROJECT_TYPE = 100;
+
+    /** Maximum length of evaluation_objective field. */
     public const MAX_OBJECTIVE = 5000;
+
+    /** Maximum length of correction_instructions field. */
     public const MAX_INSTRUCTIONS = 20000;
+
+    /** Maximum length of one criterion id. */
     public const MAX_CRITERION_ID = 50;
+
+    /** Maximum length of one criterion name. */
     public const MAX_CRITERION_NAME = 150;
+
+    /** Maximum length of one criterion description. */
     public const MAX_CRITERION_DESCRIPTION = 2000;
+
+    /** Required sum of custom rubric criterion weights in basis points (100%). */
     public const TOTAL_WEIGHT_BPS = 10000;
+
+    /** Maximum UTF-8 byte size for serialized custom rubric JSON. */
     public const MAX_RUBRIC_BYTES = 51200;
 
     /** Output contract currently emitted by ai-correction. */
@@ -143,13 +158,15 @@ final class evaluation_config {
             $config['prompt_mode'] = self::normalise_mode($values['promptmode']);
         }
 
-        foreach ([
+        foreach (
+            [
             'additionalinstructions' => 'additional_instructions',
             'institution' => 'institution',
             'projecttype' => 'project_type',
             'evaluationobjective' => 'evaluation_objective',
             'correctioninstructions' => 'correction_instructions',
-        ] as $stored => $key) {
+            ] as $stored => $key
+        ) {
             if (array_key_exists($stored, $values)) {
                 $config[$key] = self::normalise_nullable_string($values[$stored]);
             }
@@ -200,8 +217,8 @@ final class evaluation_config {
     /**
      * Normalize a configuration without mixing fields from the two modes.
      *
-     * @param array<string, mixed> $config
-     * @return array<string, mixed>
+     * @param array $config
+     * @return array
      */
     public static function normalise(array $config): array {
         $mode = self::normalise_mode($config['prompt_mode'] ?? null);
@@ -232,8 +249,8 @@ final class evaluation_config {
     /**
      * Payload shape consumed by ai-correction.
      *
-     * @param array<string, mixed> $config
-     * @return array<string, mixed>
+     * @param array $config
+     * @return array
      */
     public static function to_payload(array $config): array {
         $payload = self::normalise($config);
@@ -252,8 +269,8 @@ final class evaluation_config {
     /**
      * Validate the service contract and return translated, user-facing errors.
      *
-     * @param array<string, mixed> $config
-     * @return string[]
+     * @param array $config
+     * @return array
      */
     public static function validate(array $config): array {
         $config = self::normalise($config);
@@ -342,7 +359,7 @@ final class evaluation_config {
     /**
      * Stable hash of the exact assignment snapshot sent for an attempt.
      *
-     * @param array<string, mixed> $config
+     * @param array $config
      * @return string
      */
     public static function snapshot_hash(array $config): string {
@@ -353,7 +370,7 @@ final class evaluation_config {
      * Decode and structurally normalize a rubric JSON field.
      *
      * @param mixed $value
-     * @return array<int, array<string, mixed>>
+     * @return array
      */
     public static function decode_rubric($value): array {
         if (is_array($value)) {
@@ -368,6 +385,8 @@ final class evaluation_config {
     }
 
     /**
+     * Normalise prompt mode to standard or custom.
+     *
      * @param mixed $mode
      * @return string
      */
@@ -376,6 +395,8 @@ final class evaluation_config {
     }
 
     /**
+     * Normalise a nullable string field with NFC normalisation and trimming.
+     *
      * @param mixed $value
      * @return string|null
      */
@@ -397,8 +418,10 @@ final class evaluation_config {
     }
 
     /**
+     * Normalise standard section point allocations within 0..100 bounds.
+     *
      * @param mixed $points
-     * @return array<string, float>
+     * @return array
      */
     private static function normalise_item_points($points): array {
         $defaults = self::default_item_points();
@@ -416,8 +439,10 @@ final class evaluation_config {
     }
 
     /**
+     * Normalise custom rubric criterion definitions.
+     *
      * @param mixed $rubric
-     * @return array<int, array<string, mixed>>
+     * @return array
      */
     private static function normalise_rubric($rubric): array {
         if (!is_array($rubric)) {
@@ -464,6 +489,8 @@ final class evaluation_config {
     }
 
     /**
+     * Encode an array/value canonically with sorted object keys.
+     *
      * @param mixed $value
      * @return string
      */
@@ -475,6 +502,8 @@ final class evaluation_config {
     }
 
     /**
+     * Measure UTF-8 string length safely.
+     *
      * @param string $value
      * @return int
      */

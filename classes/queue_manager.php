@@ -33,7 +33,6 @@ defined('MOODLE_INTERNAL') || die();
  * (Send to AI, Publish Grades, Reset) for the AI Correction Queue Status monitor.
  */
 final class queue_manager {
-
     /**
      * Whether the given user has global site administration / support access.
      *
@@ -299,8 +298,8 @@ final class queue_manager {
     /**
      * Serialize queue items for queue.php rendering and poll.php JSON responses.
      *
-     * @param array<int, \stdClass> $items
-     * @return array<int, array<string, mixed>>
+     * @param array $items
+     * @return array
      */
     public static function serialize_items(array $items): array {
         $rows = [];

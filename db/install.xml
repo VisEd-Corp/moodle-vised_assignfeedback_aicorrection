@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="mod/assign/feedback/aicorrection/db" VERSION="2026092502" COMMENT="Tables for assignfeedback_aicorrection."
+<XMLDB PATH="mod/assign/feedback/aicorrection/db" VERSION="2026120702" COMMENT="Tables for assignfeedback_aicorrection."
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../../../lib/xmldb/xmldb.xsd"
 >
@@ -35,7 +35,7 @@
         <INDEX NAME="jobid" UNIQUE="false" FIELDS="jobid" COMMENT="The webhook arrives keyed by job_id, so this is the lookup path."/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="assignfeedback_aicsim" COMMENT="Stores teacher-only correction simulations that never affect student grades.">
+    <TABLE NAME="assignfeedback_aicorrection_sim" COMMENT="Stores teacher-only correction simulations that never affect student grades.">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="assignment" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The assignment whose saved prompt configuration was simulated."/>
@@ -65,7 +65,7 @@
         <INDEX NAME="assignment-time" UNIQUE="false" FIELDS="assignment, timecreated"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="assignfeedback_ailog" COMMENT="Sanitised operational timeline for AI correction activity diagnostics.">
+    <TABLE NAME="assignfeedback_aicorrection_log" COMMENT="Sanitised operational timeline for AI correction activity diagnostics.">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="assignment" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>

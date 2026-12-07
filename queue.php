@@ -22,7 +22,9 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+// phpcs:disable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 require_once(__DIR__ . '/bootstrap.php');
+// phpcs:enable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 
 use assignfeedback_aicorrection\activity_pages;
 use assignfeedback_aicorrection\helper;
@@ -108,7 +110,7 @@ if ($bulkaction !== '' && data_submitted() && confirm_sesskey()) {
     $targetids = [];
     if ($singleid > 0) {
         $targetids[] = $singleid;
-    } elseif ($selectedcsv !== '') {
+    } else if ($selectedcsv !== '') {
         foreach (explode(',', $selectedcsv) as $part) {
             $id = (int) trim($part);
             if ($id > 0) {
@@ -127,7 +129,7 @@ if ($bulkaction !== '' && data_submitted() && confirm_sesskey()) {
                 null,
                 \core\output\notification::NOTIFY_SUCCESS
             );
-        } elseif ($bulkaction === 'publish') {
+        } else if ($bulkaction === 'publish') {
             $processed = queue_manager::publish_grades($targetids, (int) $USER->id);
             redirect(
                 $baseurl,
@@ -135,7 +137,7 @@ if ($bulkaction !== '' && data_submitted() && confirm_sesskey()) {
                 null,
                 \core\output\notification::NOTIFY_SUCCESS
             );
-        } elseif ($bulkaction === 'reset') {
+        } else if ($bulkaction === 'reset') {
             $processed = queue_manager::reset_corrections($targetids, (int) $USER->id);
             redirect(
                 $baseurl,
@@ -156,7 +158,7 @@ $pendingpublications = 0;
 foreach ($items as $item) {
     if (in_array($item->visualstatus, ['processing', 'pending_correction', 'failed'], true)) {
         $pendingcorrections++;
-    } elseif ($item->visualstatus === 'pending_publication') {
+    } else if ($item->visualstatus === 'pending_publication') {
         $pendingpublications++;
     }
 }
@@ -172,250 +174,272 @@ echo activity_pages::tabs($selectedcmid, 'queue');
 if ($missingnotice) {
     echo $OUTPUT->notification(get_string('missingassignment', helper::COMPONENT), 'warning', false);
 }
-?>
-<div class="assignfeedback-aicorrection-queue-card" id="assignfeedback-aicorrection-queue-app" data-poll-url="<?php echo s($pollurl); ?>" data-empty-label="<?php echo s(get_string('noqueueitems', helper::COMPONENT)); ?>">
-    <!-- Top Header -->
-    <div class="assignfeedback-aicorrection-queue-card__header">
-        <div class="assignfeedback-aicorrection-queue-card__title-group">
-            <span class="assignfeedback-aicorrection-queue-robot-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
-                    <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h3a4 4 0 0 1 4 4v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a4 4 0 0 1 4-4h3V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2zM7 9a2 2 0 0 0-2 2v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6a2 2 0 0 0-2-2H7zm2.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm5 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM8 16h8v1.5H8V16zM2 12h1.5v4H2v-4zm18.5 0H22v4h-1.5v-4z"/>
-                </svg>
-            </span>
-            <h2 class="assignfeedback-aicorrection-queue-card__title"><?php echo s(get_string('queuestatusheading', helper::COMPONENT)); ?></h2>
-            <span class="assignfeedback-aicorrection-live-badge" id="assignfeedback-aicorrection-queue-live-badge">
-                <span class="assignfeedback-aicorrection-live-dot" aria-hidden="true"></span>
-                <span><?php echo s(get_string('autorefreshactive', helper::COMPONENT)); ?></span>
-            </span>
-        </div>
+$robotpath = 'M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h3a4 4 0 0 1 4 4v6a3 3 0 0 1-3 3H7'
+    . 'a3 3 0 0 1-3-3v-6a4 4 0 0 1 4-4h3V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2zM7 9a2 2 0 0 0-2 2v6'
+    . 'a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6a2 2 0 0 0-2-2H7zm2.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm5 0'
+    . 'a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM8 16h8v1.5H8V16zM2 12h1.5v4H2v-4zm18.5 0H22v4h-1.5v-4z';
+$robotsmallpath = 'M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h3a4 4 0 0 1 4 4v6a3 3 0 0 1-3 3H7'
+    . 'a3 3 0 0 1-3-3v-6a4 4 0 0 1 4-4h3V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2zm-2.5 9.5'
+    . 'a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z';
 
-        <div class="assignfeedback-aicorrection-queue-card__header-actions">
-            <form method="get" action="<?php echo $baseurl->out_omit_querystring(); ?>" class="d-inline-flex align-items-center gap-2 me-2">
-                <select name="assignmentid" id="assignfeedback-aicorrection-queue-assignment-select" class="form-select form-select-sm assignfeedback-aicorrection-assignment-switcher" onchange="this.form.submit()">
-                    <?php echo $assignmentoptionshtml; ?>
-                </select>
-            </form>
-            <a href="<?php echo $baseurl->out(false); ?>" class="assignfeedback-aicorrection-queue-refresh-btn" title="<?php echo s(get_string('refresh')); ?>" aria-label="<?php echo s(get_string('refresh')); ?>">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="23 4 23 10 17 10"></polyline>
-                    <polyline points="1 20 1 14 7 14"></polyline>
-                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                </svg>
-            </a>
-        </div>
-    </div>
+echo '<div class="assignfeedback-aicorrection-queue-card" id="assignfeedback-aicorrection-queue-app" '
+    . 'data-poll-url="' . s($pollurl) . '" '
+    . 'data-empty-label="' . s(get_string('noqueueitems', helper::COMPONENT)) . '">';
 
-    <!-- Action Bar & Summary Badges -->
-    <div class="assignfeedback-aicorrection-queue-toolbar">
-        <form id="assignfeedback-aicorrection-bulk-form" method="post" action="<?php echo $baseurl->out(false); ?>" class="assignfeedback-aicorrection-queue-toolbar__actions">
-            <input type="hidden" name="sesskey" value="<?php echo sesskey(); ?>">
-            <input type="hidden" name="bulkaction" id="assignfeedback-aicorrection-bulk-action-input" value="">
-            <input type="hidden" name="selectedids" id="assignfeedback-aicorrection-selected-ids-input" value="">
-            <input type="hidden" name="submissionid" id="assignfeedback-aicorrection-single-id-input" value="0">
+// Top Header.
+echo '<div class="assignfeedback-aicorrection-queue-card__header">';
+echo '<div class="assignfeedback-aicorrection-queue-card__title-group">';
+echo '<span class="assignfeedback-aicorrection-queue-robot-icon" aria-hidden="true">'
+    . '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">'
+    . '<path d="' . $robotpath . '"/></svg></span>';
+echo '<h2 class="assignfeedback-aicorrection-queue-card__title">'
+    . s(get_string('queuestatusheading', helper::COMPONENT)) . '</h2>';
+echo '<span class="assignfeedback-aicorrection-live-badge" id="assignfeedback-aicorrection-queue-live-badge">'
+    . '<span class="assignfeedback-aicorrection-live-dot" aria-hidden="true"></span>'
+    . '<span>' . s(get_string('autorefreshactive', helper::COMPONENT)) . '</span></span>';
+echo '</div>';
 
-            <button type="button" class="assignfeedback-aicorrection-pill-btn assignfeedback-aicorrection-pill-btn--indigo" data-assignfeedback-aicorrection-bulk="sendtoai">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
-                    <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h3a4 4 0 0 1 4 4v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a4 4 0 0 1 4-4h3V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2zm-2.5 9.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/>
-                </svg>
-                <span><?php echo s(get_string('queuesendtoai', helper::COMPONENT)); ?> (<span class="assignfeedback-aicorrection-selected-count">0</span>)</span>
-            </button>
+echo '<div class="assignfeedback-aicorrection-queue-card__header-actions">';
+echo '<form method="get" action="' . $baseurl->out_omit_querystring()
+    . '" class="d-inline-flex align-items-center gap-2 me-2">';
+echo '<select name="assignmentid" id="assignfeedback-aicorrection-queue-assignment-select" '
+    . 'class="form-select form-select-sm assignfeedback-aicorrection-assignment-switcher" '
+    . 'onchange="this.form.submit()">';
+echo $assignmentoptionshtml;
+echo '</select></form>';
+echo '<a href="' . $baseurl->out(false) . '" class="assignfeedback-aicorrection-queue-refresh-btn" '
+    . 'title="' . s(get_string('refresh')) . '" aria-label="' . s(get_string('refresh')) . '">'
+    . '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" '
+    . 'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
+    . '<polyline points="23 4 23 10 17 10"></polyline>'
+    . '<polyline points="1 20 1 14 7 14"></polyline>'
+    . '<path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>'
+    . '</svg></a>';
+echo '</div></div>';
 
-            <button type="button" class="assignfeedback-aicorrection-pill-btn assignfeedback-aicorrection-pill-btn--green" data-assignfeedback-aicorrection-bulk="publish">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
-                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-                </svg>
-                <span><?php echo s(get_string('queuepublishgrades', helper::COMPONENT)); ?> (<span class="assignfeedback-aicorrection-selected-count">0</span>)</span>
-            </button>
+// Action Bar & Summary Badges.
+echo '<div class="assignfeedback-aicorrection-queue-toolbar">';
+echo '<form id="assignfeedback-aicorrection-bulk-form" method="post" action="' . $baseurl->out(false)
+    . '" class="assignfeedback-aicorrection-queue-toolbar__actions">';
+echo '<input type="hidden" name="sesskey" value="' . sesskey() . '">';
+echo '<input type="hidden" name="bulkaction" id="assignfeedback-aicorrection-bulk-action-input" value="">';
+echo '<input type="hidden" name="selectedids" id="assignfeedback-aicorrection-selected-ids-input" value="">';
+echo '<input type="hidden" name="submissionid" id="assignfeedback-aicorrection-single-id-input" value="0">';
 
-            <button type="button" class="assignfeedback-aicorrection-pill-btn assignfeedback-aicorrection-pill-btn--red" data-assignfeedback-aicorrection-bulk="reset">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="1 4 1 10 7 10"></polyline>
-                    <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-                </svg>
-                <span><?php echo s(get_string('queuereset', helper::COMPONENT)); ?> (<span class="assignfeedback-aicorrection-selected-count">0</span>)</span>
-            </button>
-        </form>
+echo '<button type="button" class="assignfeedback-aicorrection-pill-btn '
+    . 'assignfeedback-aicorrection-pill-btn--indigo" data-assignfeedback-aicorrection-bulk="sendtoai">';
+echo '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">'
+    . '<path d="' . $robotsmallpath . '"/></svg>';
+echo '<span>' . s(get_string('queuesendtoai', helper::COMPONENT))
+    . ' (<span class="assignfeedback-aicorrection-selected-count">0</span>)</span></button>';
 
-        <div class="assignfeedback-aicorrection-queue-toolbar__badges">
-            <span class="assignfeedback-aicorrection-summary-pill assignfeedback-aicorrection-summary-pill--sky">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <polyline points="12 6 12 12 16 14"></polyline>
-                </svg>
-                <strong id="assignfeedback-aicorrection-pending-corr-count"><?php echo (int) $pendingcorrections; ?></strong>
-                <span><?php echo s(get_string('queuependingcorrections', helper::COMPONENT)); ?></span>
-            </span>
+echo '<button type="button" class="assignfeedback-aicorrection-pill-btn '
+    . 'assignfeedback-aicorrection-pill-btn--green" data-assignfeedback-aicorrection-bulk="publish">';
+echo '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">'
+    . '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z'
+    . 'm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>';
+echo '<span>' . s(get_string('queuepublishgrades', helper::COMPONENT))
+    . ' (<span class="assignfeedback-aicorrection-selected-count">0</span>)</span></button>';
 
-            <span class="assignfeedback-aicorrection-summary-pill assignfeedback-aicorrection-summary-pill--amber">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
-                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
-                </svg>
-                <strong id="assignfeedback-aicorrection-pending-pub-count"><?php echo (int) $pendingpublications; ?></strong>
-                <span><?php echo s(get_string('queuependingpublications', helper::COMPONENT)); ?></span>
-            </span>
-        </div>
-    </div>
+echo '<button type="button" class="assignfeedback-aicorrection-pill-btn '
+    . 'assignfeedback-aicorrection-pill-btn--red" data-assignfeedback-aicorrection-bulk="reset">';
+echo '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" '
+    . 'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    . '<polyline points="1 4 1 10 7 10"></polyline>'
+    . '<path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>';
+echo '<span>' . s(get_string('queuereset', helper::COMPONENT))
+    . ' (<span class="assignfeedback-aicorrection-selected-count">0</span>)</span></button>';
+echo '</form>';
 
-    <!-- Queue Status Data Table -->
-    <div class="assignfeedback-aicorrection-queue-table-wrap">
-        <table class="assignfeedback-aicorrection-queue-table" id="assignfeedback-aicorrection-queue-table">
-            <thead>
-                <tr class="assignfeedback-aicorrection-queue-table__sort-row">
-                    <th class="assignfeedback-aicorrection-col-check">
-                        <input type="checkbox" id="assignfeedback-aicorrection-select-all" aria-label="<?php echo s(get_string('selectall')); ?>">
-                    </th>
-                    <th class="assignfeedback-aicorrection-sortable" data-sort-col="userid" data-sort-type="num">
-                        <span><?php echo s(get_string('queuecol_idstudent', helper::COMPONENT)); ?></span>
-                        <span class="assignfeedback-aicorrection-sort-arrows">⇅</span>
-                    </th>
-                    <th class="assignfeedback-aicorrection-sortable" data-sort-col="student" data-sort-type="text">
-                        <span><?php echo s(get_string('queuecol_student', helper::COMPONENT)); ?></span>
-                        <span class="assignfeedback-aicorrection-sort-arrows">⇅</span>
-                    </th>
-                    <th class="assignfeedback-aicorrection-sortable assignfeedback-aicorrection-col-center" data-sort-col="try" data-sort-type="num">
-                        <span><?php echo s(get_string('queuecol_try', helper::COMPONENT)); ?></span>
-                        <span class="assignfeedback-aicorrection-sort-arrows">⇅</span>
-                    </th>
-                    <th class="assignfeedback-aicorrection-sortable assignfeedback-aicorrection-col-center" data-sort-col="subtime" data-sort-type="text">
-                        <span><?php echo s(get_string('queuecol_submissiontime', helper::COMPONENT)); ?></span>
-                        <span class="assignfeedback-aicorrection-sort-arrows">⇅</span>
-                    </th>
-                    <th class="assignfeedback-aicorrection-sortable assignfeedback-aicorrection-col-center" data-sort-col="status" data-sort-type="text">
-                        <span><?php echo s(get_string('queuecol_status', helper::COMPONENT)); ?></span>
-                        <span class="assignfeedback-aicorrection-sort-arrows">⇅</span>
-                    </th>
-                    <th class="assignfeedback-aicorrection-sortable assignfeedback-aicorrection-col-center" data-sort-col="progress" data-sort-type="num">
-                        <span><?php echo s(get_string('queuecol_progress', helper::COMPONENT)); ?></span>
-                        <span class="assignfeedback-aicorrection-sort-arrows">⇅</span>
-                    </th>
-                    <th class="assignfeedback-aicorrection-sortable assignfeedback-aicorrection-col-center" data-sort-col="score" data-sort-type="num">
-                        <span><?php echo s(get_string('queuecol_score', helper::COMPONENT)); ?></span>
-                        <span class="assignfeedback-aicorrection-sort-arrows">⇅</span>
-                    </th>
-                    <th class="assignfeedback-aicorrection-col-center">
-                        <span><?php echo s(get_string('queuecol_actions', helper::COMPONENT)); ?></span>
-                    </th>
-                </tr>
-                <tr class="assignfeedback-aicorrection-queue-table__filter-row">
-                    <th></th>
-                    <th><input type="text" class="assignfeedback-aicorrection-col-filter" data-filter-col="userid" placeholder=""></th>
-                    <th><input type="text" class="assignfeedback-aicorrection-col-filter" data-filter-col="student" placeholder=""></th>
-                    <th><input type="text" class="assignfeedback-aicorrection-col-filter assignfeedback-aicorrection-col-filter--narrow" data-filter-col="try" placeholder=""></th>
-                    <th><input type="text" class="assignfeedback-aicorrection-col-filter" data-filter-col="subtime" placeholder=""></th>
-                    <th>
-                        <select class="assignfeedback-aicorrection-col-filter assignfeedback-aicorrection-col-filter--select" data-filter-col="status">
-                            <option value=""><?php echo s(get_string('all')); ?></option>
-                            <option value="processing"><?php echo s(get_string('queuestatus_processing', helper::COMPONENT)); ?></option>
-                            <option value="pending_correction"><?php echo s(get_string('queuestatus_pendingcorrection', helper::COMPONENT)); ?></option>
-                            <option value="pending_publication"><?php echo s(get_string('queuestatus_pendingpublication', helper::COMPONENT)); ?></option>
-                            <option value="published"><?php echo s(get_string('queuestatus_published', helper::COMPONENT)); ?></option>
-                            <option value="failed"><?php echo s(get_string('queuestatus_failed', helper::COMPONENT)); ?></option>
-                        </select>
-                    </th>
-                    <th></th>
-                    <th><input type="text" class="assignfeedback-aicorrection-col-filter assignfeedback-aicorrection-col-filter--narrow" data-filter-col="score" placeholder=""></th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody id="assignfeedback-aicorrection-queue-tbody">
-                <?php if (empty($serialized)): ?>
-                    <tr id="assignfeedback-aicorrection-empty-row">
-                        <td colspan="9" class="assignfeedback-aicorrection-empty-cell"><?php echo s(get_string('noqueueitems', helper::COMPONENT)); ?></td>
-                    </tr>
-                <?php else: ?>
-                    <?php foreach ($serialized as $row): ?>
-                    <tr class="assignfeedback-aicorrection-queue-row"
-                        data-submission-id="<?php echo (int) $row['submissionid']; ?>"
-                        data-userid="<?php echo (int) $row['userid']; ?>"
-                        data-student="<?php echo s(strtolower($row['studentname'] . ' ' . $row['courseshortname'] . ' ' . $row['assignmentname'])); ?>"
-                        data-try="<?php echo (int) $row['trynumber']; ?>"
-                        data-subtime="<?php echo s($row['submissiontime']); ?>"
-                        data-status="<?php echo s($row['visualstatus']); ?>"
-                        data-progress="<?php echo (int) $row['progresspercent']; ?>"
-                        data-score="<?php echo (int) $row['score']; ?>"
-                        data-payload="<?php echo s(json_encode($row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); ?>">
-                        <td class="assignfeedback-aicorrection-col-check">
-                            <input type="checkbox" class="assignfeedback-aicorrection-row-check" value="<?php echo (int) $row['submissionid']; ?>">
-                        </td>
-                        <td class="assignfeedback-aicorrection-col-center assignfeedback-aicorrection-col-id"><?php echo (int) $row['userid']; ?></td>
-                        <td class="assignfeedback-aicorrection-col-student">
-                            <div class="assignfeedback-aicorrection-student-name"><?php echo s($row['studentname']); ?></div>
-                            <div class="assignfeedback-aicorrection-student-meta"><?php echo s($row['courseshortname'] . ' · ' . $row['assignmentname']); ?></div>
-                        </td>
-                        <td class="assignfeedback-aicorrection-col-center"><?php echo (int) $row['trynumber']; ?></td>
-                        <td class="assignfeedback-aicorrection-col-center assignfeedback-aicorrection-col-time"><?php echo s($row['submissiontime']); ?></td>
-                        <td class="assignfeedback-aicorrection-col-center">
-                            <?php if ($row['visualstatus'] === 'processing'): ?>
-                                <span class="assignfeedback-aicorrection-status-badge assignfeedback-aicorrection-status-badge--processing"><?php echo s($row['statuslabel']); ?></span>
-                            <?php elseif ($row['visualstatus'] === 'published'): ?>
-                                <span class="assignfeedback-aicorrection-status-badge assignfeedback-aicorrection-status-badge--published"><?php echo s($row['statuslabel']); ?></span>
-                            <?php elseif ($row['visualstatus'] === 'pending_publication'): ?>
-                                <span class="assignfeedback-aicorrection-status-badge assignfeedback-aicorrection-status-badge--pendingpub"><?php echo s($row['statuslabel']); ?></span>
-                            <?php elseif ($row['visualstatus'] === 'failed'): ?>
-                                <span class="assignfeedback-aicorrection-status-badge assignfeedback-aicorrection-status-badge--failed" title="<?php echo s($row['errormessage']); ?>"><?php echo s($row['statuslabel']); ?></span>
-                            <?php else: ?>
-                                <span class="assignfeedback-aicorrection-status-badge assignfeedback-aicorrection-status-badge--pendingcorr"><?php echo s($row['statuslabel']); ?></span>
-                            <?php endif; ?>
-                            <?php if (!empty($row['elapsedlabel'])): ?>
-                                <span class="assignfeedback-aicorrection-elapsed-tag"><?php echo s($row['elapsedlabel']); ?></span>
-                            <?php endif; ?>
-                        </td>
-                        <td class="assignfeedback-aicorrection-col-center assignfeedback-aicorrection-col-progress">
-                            <div class="assignfeedback-aicorrection-progress-track" title="<?php echo (int) $row['progresspercent']; ?>%">
-                                <div class="assignfeedback-aicorrection-progress-fill assignfeedback-aicorrection-progress-fill--<?php echo s($row['progresscolor']); ?>"
-                                     style="width: <?php echo (int) $row['progresspercent']; ?>%;"></div>
-                            </div>
-                        </td>
-                        <td class="assignfeedback-aicorrection-col-center assignfeedback-aicorrection-col-score"><?php echo (int) $row['score']; ?></td>
-                        <td class="assignfeedback-aicorrection-col-center assignfeedback-aicorrection-col-actions">
-                            <?php if (in_array($row['visualstatus'], ['processing', 'failed', 'pending_correction'], true)): ?>
-                                <button type="button"
-                                        class="assignfeedback-aicorrection-action-btn assignfeedback-aicorrection-action-btn--reset"
-                                        data-assignfeedback-aicorrection-single-action="reset"
-                                        data-submission-id="<?php echo (int) $row['submissionid']; ?>">
-                                    <?php echo s(get_string('queuereset', helper::COMPONENT)); ?>
-                                </button>
-                                <?php if ($row['visualstatus'] === 'failed' && !empty($row['errormessage'])): ?>
-                                    <button type="button" class="assignfeedback-aicorrection-action-btn assignfeedback-aicorrection-action-btn--view ms-1" data-assignfeedback-aicorrection-view-row="1">
-                                        <?php echo s(get_string('queueview', helper::COMPONENT)); ?>
-                                    </button>
-                                <?php endif; ?>
-                            <?php else: ?>
-                                <button type="button" class="assignfeedback-aicorrection-action-btn assignfeedback-aicorrection-action-btn--view" data-assignfeedback-aicorrection-view-row="1">
-                                    <?php echo s(get_string('queueview', helper::COMPONENT)); ?>
-                                </button>
-                            <?php endif; ?>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                <?php endif; ?>
-            </tbody>
-        </table>
-    </div>
+echo '<div class="assignfeedback-aicorrection-queue-toolbar__badges">';
+echo '<span class="assignfeedback-aicorrection-summary-pill assignfeedback-aicorrection-summary-pill--sky">'
+    . '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" '
+    . 'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    . '<circle cx="12" cy="12" r="10"></circle>'
+    . '<polyline points="12 6 12 12 16 14"></polyline></svg>'
+    . '<strong id="assignfeedback-aicorrection-pending-corr-count">' . (int) $pendingcorrections . '</strong>'
+    . '<span>' . s(get_string('queuependingcorrections', helper::COMPONENT)) . '</span></span>';
 
-    <!-- Footer Pagination & Count -->
-    <div class="assignfeedback-aicorrection-queue-footer">
-        <div class="assignfeedback-aicorrection-queue-footer__info" id="assignfeedback-aicorrection-showing-info">
-            <?php echo s(get_string('queueshowinginitial', helper::COMPONENT)); ?>
-        </div>
-        <div class="assignfeedback-aicorrection-queue-footer__pager" id="assignfeedback-aicorrection-pager"></div>
-    </div>
-</div>
+echo '<span class="assignfeedback-aicorrection-summary-pill assignfeedback-aicorrection-summary-pill--amber">'
+    . '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">'
+    . '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>'
+    . '</svg>'
+    . '<strong id="assignfeedback-aicorrection-pending-pub-count">' . (int) $pendingpublications . '</strong>'
+    . '<span>' . s(get_string('queuependingpublications', helper::COMPONENT)) . '</span></span>';
+echo '</div></div>';
 
-<!-- View / Diagnostic Modal -->
-<div class="assignfeedback-aicorrection-modal-backdrop" id="assignfeedback-aicorrection-view-modal" hidden>
-    <div class="assignfeedback-aicorrection-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="assignfeedback-aicorrection-modal-title">
-        <div class="assignfeedback-aicorrection-modal-header">
-            <h3 id="assignfeedback-aicorrection-modal-title" class="assignfeedback-aicorrection-modal-title"><?php echo s(get_string('queuedetailsheading', helper::COMPONENT)); ?></h3>
-            <button type="button" class="assignfeedback-aicorrection-modal-close" id="assignfeedback-aicorrection-modal-close-btn" aria-label="<?php echo s(get_string('closebuttontitle')); ?>">&times;</button>
-        </div>
-        <div class="assignfeedback-aicorrection-modal-body" id="assignfeedback-aicorrection-modal-body"></div>
-        <div class="assignfeedback-aicorrection-modal-footer" id="assignfeedback-aicorrection-modal-footer"></div>
-    </div>
-</div>
+// Queue Status Data Table.
+echo '<div class="assignfeedback-aicorrection-queue-table-wrap">';
+echo '<table class="assignfeedback-aicorrection-queue-table" id="assignfeedback-aicorrection-queue-table">';
+echo '<thead>';
+echo '<tr class="assignfeedback-aicorrection-queue-table__sort-row">';
+echo '<th class="assignfeedback-aicorrection-col-check">'
+    . '<input type="checkbox" id="assignfeedback-aicorrection-select-all" aria-label="'
+    . s(get_string('selectall')) . '"></th>';
+$sortablecols = [
+    ['userid', 'num', 'queuecol_idstudent', ''],
+    ['student', 'text', 'queuecol_student', ''],
+    ['try', 'num', 'queuecol_try', ' assignfeedback-aicorrection-col-center'],
+    ['subtime', 'text', 'queuecol_submissiontime', ' assignfeedback-aicorrection-col-center'],
+    ['status', 'text', 'queuecol_status', ' assignfeedback-aicorrection-col-center'],
+    ['progress', 'num', 'queuecol_progress', ' assignfeedback-aicorrection-col-center'],
+    ['score', 'num', 'queuecol_score', ' assignfeedback-aicorrection-col-center'],
+];
+foreach ($sortablecols as [$colkey, $sorttype, $strkey, $extraclass]) {
+    echo '<th class="assignfeedback-aicorrection-sortable' . $extraclass . '" '
+        . 'data-sort-col="' . $colkey . '" data-sort-type="' . $sorttype . '">';
+    echo '<span>' . s(get_string($strkey, helper::COMPONENT)) . '</span> ';
+    echo '<span class="assignfeedback-aicorrection-sort-arrows">⇅</span></th>';
+}
+echo '<th class="assignfeedback-aicorrection-col-center">'
+    . '<span>' . s(get_string('queuecol_actions', helper::COMPONENT)) . '</span></th>';
+echo '</tr>';
 
-<script>
-(function() {
+echo '<tr class="assignfeedback-aicorrection-queue-table__filter-row">';
+echo '<th></th>';
+echo '<th><input type="text" class="assignfeedback-aicorrection-col-filter" data-filter-col="userid" placeholder=""></th>';
+echo '<th><input type="text" class="assignfeedback-aicorrection-col-filter" data-filter-col="student" placeholder=""></th>';
+echo '<th><input type="text" class="assignfeedback-aicorrection-col-filter '
+    . 'assignfeedback-aicorrection-col-filter--narrow" data-filter-col="try" placeholder=""></th>';
+echo '<th><input type="text" class="assignfeedback-aicorrection-col-filter" data-filter-col="subtime" placeholder=""></th>';
+echo '<th><select class="assignfeedback-aicorrection-col-filter '
+    . 'assignfeedback-aicorrection-col-filter--select" data-filter-col="status">';
+echo '<option value="">' . s(get_string('all')) . '</option>';
+echo '<option value="processing">' . s(get_string('queuestatus_processing', helper::COMPONENT)) . '</option>';
+echo '<option value="pending_correction">'
+    . s(get_string('queuestatus_pendingcorrection', helper::COMPONENT)) . '</option>';
+echo '<option value="pending_publication">'
+    . s(get_string('queuestatus_pendingpublication', helper::COMPONENT)) . '</option>';
+echo '<option value="published">' . s(get_string('queuestatus_published', helper::COMPONENT)) . '</option>';
+echo '<option value="failed">' . s(get_string('queuestatus_failed', helper::COMPONENT)) . '</option>';
+echo '</select></th>';
+echo '<th></th>';
+echo '<th><input type="text" class="assignfeedback-aicorrection-col-filter '
+    . 'assignfeedback-aicorrection-col-filter--narrow" data-filter-col="score" placeholder=""></th>';
+echo '<th></th>';
+echo '</tr></thead>';
+
+echo '<tbody id="assignfeedback-aicorrection-queue-tbody">';
+if (empty($serialized)) {
+    echo '<tr id="assignfeedback-aicorrection-empty-row">'
+        . '<td colspan="9" class="assignfeedback-aicorrection-empty-cell">'
+        . s(get_string('noqueueitems', helper::COMPONENT)) . '</td></tr>';
+} else {
+    $badgevariants = [
+        'processing' => 'assignfeedback-aicorrection-status-badge--processing',
+        'published' => 'assignfeedback-aicorrection-status-badge--published',
+        'pending_publication' => 'assignfeedback-aicorrection-status-badge--pendingpub',
+        'failed' => 'assignfeedback-aicorrection-status-badge--failed',
+    ];
+    foreach ($serialized as $row) {
+        $studentsearch = s(strtolower($row['studentname'] . ' ' . $row['courseshortname'] . ' ' . $row['assignmentname']));
+        $payloadjson = s(json_encode($row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        echo '<tr class="assignfeedback-aicorrection-queue-row" '
+            . 'data-submission-id="' . (int) $row['submissionid'] . '" '
+            . 'data-userid="' . (int) $row['userid'] . '" '
+            . 'data-student="' . $studentsearch . '" '
+            . 'data-try="' . (int) $row['trynumber'] . '" '
+            . 'data-subtime="' . s($row['submissiontime']) . '" '
+            . 'data-status="' . s($row['visualstatus']) . '" '
+            . 'data-progress="' . (int) $row['progresspercent'] . '" '
+            . 'data-score="' . (int) $row['score'] . '" '
+            . 'data-payload="' . $payloadjson . '">';
+        echo '<td class="assignfeedback-aicorrection-col-check">'
+            . '<input type="checkbox" class="assignfeedback-aicorrection-row-check" value="'
+            . (int) $row['submissionid'] . '"></td>';
+        echo '<td class="assignfeedback-aicorrection-col-center assignfeedback-aicorrection-col-id">'
+            . (int) $row['userid'] . '</td>';
+        echo '<td class="assignfeedback-aicorrection-col-student">'
+            . '<div class="assignfeedback-aicorrection-student-name">' . s($row['studentname']) . '</div>'
+            . '<div class="assignfeedback-aicorrection-student-meta">'
+            . s($row['courseshortname'] . ' · ' . $row['assignmentname']) . '</div></td>';
+        echo '<td class="assignfeedback-aicorrection-col-center">' . (int) $row['trynumber'] . '</td>';
+        echo '<td class="assignfeedback-aicorrection-col-center assignfeedback-aicorrection-col-time">'
+            . s($row['submissiontime']) . '</td>';
+        echo '<td class="assignfeedback-aicorrection-col-center">';
+        $variant = $badgevariants[$row['visualstatus']] ?? 'assignfeedback-aicorrection-status-badge--pendingcorr';
+        $titleattr = ($row['visualstatus'] === 'failed' && !empty($row['errormessage']))
+            ? ' title="' . s($row['errormessage']) . '"'
+            : '';
+        echo '<span class="assignfeedback-aicorrection-status-badge ' . $variant . '"' . $titleattr . '>'
+            . s($row['statuslabel']) . '</span>';
+        if (!empty($row['elapsedlabel'])) {
+            echo '<span class="assignfeedback-aicorrection-elapsed-tag">' . s($row['elapsedlabel']) . '</span>';
+        }
+        echo '</td>';
+        echo '<td class="assignfeedback-aicorrection-col-center assignfeedback-aicorrection-col-progress">'
+            . '<div class="assignfeedback-aicorrection-progress-track" title="'
+            . (int) $row['progresspercent'] . '%">'
+            . '<div class="assignfeedback-aicorrection-progress-fill assignfeedback-aicorrection-progress-fill--'
+            . s($row['progresscolor']) . '" style="width: ' . (int) $row['progresspercent'] . '%;"></div>'
+            . '</div></td>';
+        echo '<td class="assignfeedback-aicorrection-col-center assignfeedback-aicorrection-col-score">'
+            . (int) $row['score'] . '</td>';
+        echo '<td class="assignfeedback-aicorrection-col-center assignfeedback-aicorrection-col-actions">';
+        if (in_array($row['visualstatus'], ['processing', 'failed', 'pending_correction'], true)) {
+            echo '<button type="button" class="assignfeedback-aicorrection-action-btn '
+                . 'assignfeedback-aicorrection-action-btn--reset" data-assignfeedback-aicorrection-single-action="reset" '
+                . 'data-submission-id="' . (int) $row['submissionid'] . '">'
+                . s(get_string('queuereset', helper::COMPONENT)) . '</button>';
+            if ($row['visualstatus'] === 'failed' && !empty($row['errormessage'])) {
+                echo '<button type="button" class="assignfeedback-aicorrection-action-btn '
+                    . 'assignfeedback-aicorrection-action-btn--view ms-1" '
+                    . 'data-assignfeedback-aicorrection-view-row="1">'
+                    . s(get_string('queueview', helper::COMPONENT)) . '</button>';
+            }
+        } else {
+            echo '<button type="button" class="assignfeedback-aicorrection-action-btn '
+                . 'assignfeedback-aicorrection-action-btn--view" data-assignfeedback-aicorrection-view-row="1">'
+                . s(get_string('queueview', helper::COMPONENT)) . '</button>';
+        }
+        echo '</td></tr>';
+    }
+}
+echo '</tbody></table></div>';
+
+// Footer Pagination & Count.
+echo '<div class="assignfeedback-aicorrection-queue-footer">';
+echo '<div class="assignfeedback-aicorrection-queue-footer__info" id="assignfeedback-aicorrection-showing-info">'
+    . s(get_string('queueshowinginitial', helper::COMPONENT)) . '</div>';
+echo '<div class="assignfeedback-aicorrection-queue-footer__pager" id="assignfeedback-aicorrection-pager"></div>';
+echo '</div></div>';
+
+// View / Diagnostic Modal.
+echo '<div class="assignfeedback-aicorrection-modal-backdrop" id="assignfeedback-aicorrection-view-modal" hidden>';
+echo '<div class="assignfeedback-aicorrection-modal-dialog" role="dialog" aria-modal="true" '
+    . 'aria-labelledby="assignfeedback-aicorrection-modal-title">';
+echo '<div class="assignfeedback-aicorrection-modal-header">';
+echo '<h3 id="assignfeedback-aicorrection-modal-title" class="assignfeedback-aicorrection-modal-title">'
+    . s(get_string('queuedetailsheading', helper::COMPONENT)) . '</h3>';
+echo '<button type="button" class="assignfeedback-aicorrection-modal-close" '
+    . 'id="assignfeedback-aicorrection-modal-close-btn" aria-label="'
+    . s(get_string('closebuttontitle')) . '">&times;</button>';
+echo '</div>';
+echo '<div class="assignfeedback-aicorrection-modal-body" id="assignfeedback-aicorrection-modal-body"></div>';
+echo '<div class="assignfeedback-aicorrection-modal-footer" id="assignfeedback-aicorrection-modal-footer"></div>';
+echo '</div></div>';
+
+$queuestrings = [
+    'resetLabel' => get_string('queuereset', helper::COMPONENT),
+    'viewLabel' => get_string('queueview', helper::COMPONENT),
+    'strShowingTemplate' => get_string('queueshowingtemplate', helper::COMPONENT),
+    'strSelectAtLeastOne' => get_string('queueselectatleastone', helper::COMPONENT),
+    'strModalTryScore' => get_string('queuemodaltriescore', helper::COMPONENT),
+    'strStudentId' => get_string('queuecol_idstudent', helper::COMPONENT),
+    'strAssignment' => get_string('queuecol_assignment', helper::COMPONENT),
+    'strSubmissionTime' => get_string('queuecol_submissiontime', helper::COMPONENT),
+    'strStatus' => get_string('queuecol_status', helper::COMPONENT),
+    'strJobId' => get_string('jobid', helper::COMPONENT),
+    'strServiceErrorPrefix' => get_string('queueserviceerrorprefix', helper::COMPONENT),
+    'strNoDetailedFeedback' => get_string('queuenodetailedfeedback', helper::COMPONENT),
+    'strPublishGrade' => get_string('queuepublishgradevalue', helper::COMPONENT),
+    'strResetAndResend' => get_string('queueresetandresend', helper::COMPONENT),
+    'strOpenGrader' => get_string('queueopengrader', helper::COMPONENT),
+];
+echo '<script>' . "\n";
+echo '(function() {' . "\n";
+echo '    const aicStrings = ' . json_encode($queuestrings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . ";\n";
+echo <<<'SCRIPT'
     const app = document.getElementById('assignfeedback-aicorrection-queue-app');
     if (!app) {
         return;
@@ -443,21 +467,21 @@ if ($missingnotice) {
     let sortCol = '';
     let sortAsc = true;
 
-    const resetLabel = <?php echo json_encode(get_string('queuereset', helper::COMPONENT)); ?>;
-    const viewLabel = <?php echo json_encode(get_string('queueview', helper::COMPONENT)); ?>;
-    const strShowingTemplate = <?php echo json_encode(get_string('queueshowingtemplate', helper::COMPONENT)); ?>;
-    const strSelectAtLeastOne = <?php echo json_encode(get_string('queueselectatleastone', helper::COMPONENT)); ?>;
-    const strModalTryScore = <?php echo json_encode(get_string('queuemodaltriescore', helper::COMPONENT)); ?>;
-    const strStudentId = <?php echo json_encode(get_string('queuecol_idstudent', helper::COMPONENT)); ?>;
-    const strAssignment = <?php echo json_encode(get_string('queuecol_assignment', helper::COMPONENT)); ?>;
-    const strSubmissionTime = <?php echo json_encode(get_string('queuecol_submissiontime', helper::COMPONENT)); ?>;
-    const strStatus = <?php echo json_encode(get_string('queuecol_status', helper::COMPONENT)); ?>;
-    const strJobId = <?php echo json_encode(get_string('jobid', helper::COMPONENT)); ?>;
-    const strServiceErrorPrefix = <?php echo json_encode(get_string('queueserviceerrorprefix', helper::COMPONENT)); ?>;
-    const strNoDetailedFeedback = <?php echo json_encode(get_string('queuenodetailedfeedback', helper::COMPONENT)); ?>;
-    const strPublishGrade = <?php echo json_encode(get_string('queuepublishgradevalue', helper::COMPONENT)); ?>;
-    const strResetAndResend = <?php echo json_encode(get_string('queueresetandresend', helper::COMPONENT)); ?>;
-    const strOpenGrader = <?php echo json_encode(get_string('queueopengrader', helper::COMPONENT)); ?>;
+    const resetLabel = aicStrings.resetLabel;
+    const viewLabel = aicStrings.viewLabel;
+    const strShowingTemplate = aicStrings.strShowingTemplate;
+    const strSelectAtLeastOne = aicStrings.strSelectAtLeastOne;
+    const strModalTryScore = aicStrings.strModalTryScore;
+    const strStudentId = aicStrings.strStudentId;
+    const strAssignment = aicStrings.strAssignment;
+    const strSubmissionTime = aicStrings.strSubmissionTime;
+    const strStatus = aicStrings.strStatus;
+    const strJobId = aicStrings.strJobId;
+    const strServiceErrorPrefix = aicStrings.strServiceErrorPrefix;
+    const strNoDetailedFeedback = aicStrings.strNoDetailedFeedback;
+    const strPublishGrade = aicStrings.strPublishGrade;
+    const strResetAndResend = aicStrings.strResetAndResend;
+    const strOpenGrader = aicStrings.strOpenGrader;
 
     function badgeClassFor(vs) {
         if (vs === 'processing') return 'assignfeedback-aicorrection-status-badge assignfeedback-aicorrection-status-badge--processing';
@@ -936,5 +960,6 @@ if ($missingnotice) {
     }
 })();
 </script>
-<?php
+SCRIPT;
+
 echo $OUTPUT->footer();

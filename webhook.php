@@ -29,11 +29,11 @@
  */
 
 // phpcs:disable moodle.Files.RequireLogin.Missing
+// phpcs:disable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 define('NO_MOODLE_COOKIES', true);
 define('NO_DEBUG_DISPLAY', true);
 
 require_once(__DIR__ . '/bootstrap.php');
-
 use assignfeedback_aicorrection\webhook_handler;
 
 /**

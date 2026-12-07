@@ -36,7 +36,6 @@ defined('MOODLE_INTERNAL') || die();
  * hoc processor reaches the same queue concurrently.
  */
 final class process_correction_queue extends \core\task\scheduled_task {
-
     /** Maximum jobs handled by one scheduled run. */
     private const BATCH_SIZE = 20;
 
@@ -65,8 +64,10 @@ final class process_correction_queue extends \core\task\scheduled_task {
         $count = 0;
         $classname = submit_correction::class;
 
-        while ($count < self::BATCH_SIZE
-                && ($task = \core\task\manager::get_next_adhoc_task(time(), true, $classname))) {
+        while (
+            $count < self::BATCH_SIZE
+                && ($task = \core\task\manager::get_next_adhoc_task(time(), true, $classname))
+        ) {
             // The scheduled task is already being captured by Moodle's task
             // logger. run_inner_adhoc_task() normally starts another logger,
             // which Moodle 5.2 rejects as nested logging. Temporarily disable

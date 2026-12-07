@@ -28,6 +28,7 @@
 
 define('CLI_SCRIPT', true);
 
+// phpcs:disable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 $configfile = dirname(__DIR__, 6) . '/config.php';
 if (!is_readable($configfile)) {
     // A development checkout may be linked into Moodle. In that case PHP

@@ -31,7 +31,6 @@ defined('MOODLE_INTERNAL') || die();
  * Operational Logs, and Service Settings) matching the other VisEd suite plugins.
  */
 final class activity_pages {
-
     /**
      * Render the unified VisEd tab tree across all AI Correction pages.
      *
@@ -137,7 +136,7 @@ final class activity_pages {
             $courselabel = format_string($a->courseshortname);
             if ($isai) {
                 $aigroups[$courselabel][] = $a;
-            } elseif (!$onlyai) {
+            } else if (!$onlyai) {
                 $nonaigroups[$courselabel][] = $a;
             }
         }

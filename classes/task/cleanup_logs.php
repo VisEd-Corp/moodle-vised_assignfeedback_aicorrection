@@ -26,13 +26,24 @@ namespace assignfeedback_aicorrection\task;
 
 defined('MOODLE_INTERNAL') || die();
 
-/** Applies the configured retention windows once a day. */
+/**
+ * Applies the configured retention windows once a day.
+ */
 final class cleanup_logs extends \core\task\scheduled_task {
-
+    /**
+     * Return translated task display name.
+     *
+     * @return string
+     */
     public function get_name(): string {
         return get_string('task_cleanuplogs', 'assignfeedback_aicorrection');
     }
 
+    /**
+     * Purge expired info/warning and error operational logs.
+     *
+     * @return void
+     */
     public function execute(): void {
         global $DB;
 
@@ -48,12 +59,12 @@ final class cleanup_logs extends \core\task\scheduled_task {
 
         $now = time();
         $DB->delete_records_select(
-            'assignfeedback_ailog',
+            'assignfeedback_aicorrection_log',
             'level <> :error AND timecreated < :cutoff',
             ['error' => 'error', 'cutoff' => $now - ($days * DAYSECS)]
         );
         $DB->delete_records_select(
-            'assignfeedback_ailog',
+            'assignfeedback_aicorrection_log',
             'level = :error AND timecreated < :cutoff',
             ['error' => 'error', 'cutoff' => $now - ($errordays * DAYSECS)]
         );

@@ -22,7 +22,9 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+// phpcs:disable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 require_once(__DIR__ . '/bootstrap.php');
+// phpcs:enable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 
 use assignfeedback_aicorrection\activity_pages;
 use assignfeedback_aicorrection\helper;
@@ -79,128 +81,138 @@ $cfg = get_config(helper::COMPONENT);
 
 echo $OUTPUT->header();
 echo activity_pages::tabs($cmid, 'settings');
-?>
-<div class="assignfeedback-aicorrection-queue-card p-4">
-    <h3 class="h5 mb-3"><?php echo s(get_string('activitytab_servicesettings', helper::COMPONENT)); ?></h3>
 
-    <form method="post" action="<?php echo $baseurl->out(false); ?>">
-        <input type="hidden" name="sesskey" value="<?php echo sesskey(); ?>">
+$defaultchecked = !empty($cfg->default) ? ' checked' : '';
+$pubsupervised = ($cfg->defaultpublicationmode ?? 'supervised') === 'supervised' ? ' selected' : '';
+$pubauto = ($cfg->defaultpublicationmode ?? '') === 'autocorrected' ? ' selected' : '';
+$promptstd = ($cfg->defaultpromptmode ?? 'standard') === 'standard' ? ' selected' : '';
+$promptcst = ($cfg->defaultpromptmode ?? '') === 'custom' ? ' selected' : '';
+$pwplaceholder = !empty($cfg->servicepassword)
+    ? s(get_string('servicepassword_configured', helper::COMPONENT))
+    : '';
+$whplaceholder = !empty($cfg->webhooksecret)
+    ? s(get_string('servicepassword_configured', helper::COMPONENT))
+    : '';
 
-        <div class="row g-3 mb-4">
-            <div class="col-md-3">
-                <div class="form-check form-switch pt-2">
-                    <input class="form-check-input" type="checkbox" id="cfg_default" name="default" value="1" <?php echo !empty($cfg->default) ? 'checked' : ''; ?>>
-                    <label class="form-check-label fw-semibold" for="cfg_default">
-                        <?php echo s(get_string('default', helper::COMPONENT)); ?>
-                    </label>
-                </div>
-                <div class="form-text text-muted"><?php echo s(get_string('default_help', helper::COMPONENT)); ?></div>
-            </div>
+echo '<div class="assignfeedback-aicorrection-queue-card p-4">';
+echo '<h3 class="h5 mb-3">' . s(get_string('activitytab_servicesettings', helper::COMPONENT)) . '</h3>';
+echo '<form method="post" action="' . $baseurl->out(false) . '">';
+echo '<input type="hidden" name="sesskey" value="' . sesskey() . '">';
 
-            <div class="col-md-3">
-                <label class="form-label fw-semibold" for="cfg_pubmode"><?php echo s(get_string('defaultpublicationmode', helper::COMPONENT)); ?></label>
-                <select id="cfg_pubmode" name="defaultpublicationmode" class="form-select">
-                    <option value="supervised" <?php echo ($cfg->defaultpublicationmode ?? 'supervised') === 'supervised' ? 'selected' : ''; ?>>
-                        <?php echo s(get_string('mode_supervised', helper::COMPONENT)); ?>
-                    </option>
-                    <option value="autocorrected" <?php echo ($cfg->defaultpublicationmode ?? '') === 'autocorrected' ? 'selected' : ''; ?>>
-                        <?php echo s(get_string('mode_autocorrected', helper::COMPONENT)); ?>
-                    </option>
-                </select>
-            </div>
+echo '<div class="row g-3 mb-4">';
+echo '<div class="col-md-3"><div class="form-check form-switch pt-2">';
+echo '<input class="form-check-input" type="checkbox" id="cfg_default" name="default" value="1"' . $defaultchecked . '>';
+echo '<label class="form-check-label fw-semibold" for="cfg_default">'
+    . s(get_string('default', helper::COMPONENT)) . '</label>';
+echo '</div><div class="form-text text-muted">' . s(get_string('default_help', helper::COMPONENT)) . '</div></div>';
 
-            <div class="col-md-3">
-                <label class="form-label fw-semibold" for="cfg_promptmode"><?php echo s(get_string('defaultpromptmode', helper::COMPONENT)); ?></label>
-                <select id="cfg_promptmode" name="defaultpromptmode" class="form-select">
-                    <option value="standard" <?php echo ($cfg->defaultpromptmode ?? 'standard') === 'standard' ? 'selected' : ''; ?>>
-                        <?php echo s(get_string('promptmode_standard', helper::COMPONENT)); ?>
-                    </option>
-                    <option value="custom" <?php echo ($cfg->defaultpromptmode ?? '') === 'custom' ? 'selected' : ''; ?>>
-                        <?php echo s(get_string('promptmode_custom', helper::COMPONENT)); ?>
-                    </option>
-                </select>
-            </div>
+echo '<div class="col-md-3">';
+echo '<label class="form-label fw-semibold" for="cfg_pubmode">'
+    . s(get_string('defaultpublicationmode', helper::COMPONENT)) . '</label>';
+echo '<select id="cfg_pubmode" name="defaultpublicationmode" class="form-select">';
+echo '<option value="supervised"' . $pubsupervised . '>'
+    . s(get_string('mode_supervised', helper::COMPONENT)) . '</option>';
+echo '<option value="autocorrected"' . $pubauto . '>'
+    . s(get_string('mode_autocorrected', helper::COMPONENT)) . '</option>';
+echo '</select></div>';
 
-            <div class="col-md-3">
-                <label class="form-label fw-semibold" for="cfg_inst"><?php echo s(get_string('defaultinstitution', helper::COMPONENT)); ?></label>
-                <input type="text" id="cfg_inst" name="defaultinstitution" class="form-control"
-                       value="<?php echo s((string) ($cfg->defaultinstitution ?? 'vised')); ?>">
-            </div>
-        </div>
+echo '<div class="col-md-3">';
+echo '<label class="form-label fw-semibold" for="cfg_promptmode">'
+    . s(get_string('defaultpromptmode', helper::COMPONENT)) . '</label>';
+echo '<select id="cfg_promptmode" name="defaultpromptmode" class="form-select">';
+echo '<option value="standard"' . $promptstd . '>'
+    . s(get_string('promptmode_standard', helper::COMPONENT)) . '</option>';
+echo '<option value="custom"' . $promptcst . '>'
+    . s(get_string('promptmode_custom', helper::COMPONENT)) . '</option>';
+echo '</select></div>';
 
-        <hr class="my-4">
-        <h4 class="h6 fw-bold mb-3"><?php echo s(get_string('servicesection_connection', helper::COMPONENT)); ?></h4>
+echo '<div class="col-md-3">';
+echo '<label class="form-label fw-semibold" for="cfg_inst">'
+    . s(get_string('defaultinstitution', helper::COMPONENT)) . '</label>';
+echo '<input type="text" id="cfg_inst" name="defaultinstitution" class="form-control" value="'
+    . s((string) ($cfg->defaultinstitution ?? 'vised')) . '">';
+echo '</div></div>';
 
-        <div class="row g-3 mb-4">
-            <div class="col-md-6">
-                <label class="form-label fw-semibold" for="cfg_serviceurl"><?php echo s(get_string('serviceurl', helper::COMPONENT)); ?></label>
-                <input type="url" id="cfg_serviceurl" name="serviceurl" class="form-control"
-                       placeholder="http://127.0.0.1:8000"
-                       value="<?php echo s((string) ($cfg->serviceurl ?? '')); ?>">
-                <div class="form-text text-muted"><?php echo s(get_string('serviceurl_desc', helper::COMPONENT)); ?></div>
-            </div>
+echo '<hr class="my-4"><h4 class="h6 fw-bold mb-3">'
+    . s(get_string('servicesection_connection', helper::COMPONENT)) . '</h4>';
+echo '<div class="row g-3 mb-4">';
+echo '<div class="col-md-6">';
+echo '<label class="form-label fw-semibold" for="cfg_serviceurl">'
+    . s(get_string('serviceurl', helper::COMPONENT)) . '</label>';
+echo '<input type="url" id="cfg_serviceurl" name="serviceurl" class="form-control" '
+    . 'placeholder="http://127.0.0.1:8000" value="' . s((string) ($cfg->serviceurl ?? '')) . '">';
+echo '<div class="form-text text-muted">' . s(get_string('serviceurl_desc', helper::COMPONENT)) . '</div></div>';
 
-            <div class="col-md-3">
-                <label class="form-label fw-semibold" for="cfg_serviceusername"><?php echo s(get_string('serviceusername', helper::COMPONENT)); ?></label>
-                <input type="text" id="cfg_serviceusername" name="serviceusername" class="form-control"
-                       value="<?php echo s((string) ($cfg->serviceusername ?? 'lms_service')); ?>">
-            </div>
+echo '<div class="col-md-3">';
+echo '<label class="form-label fw-semibold" for="cfg_serviceusername">'
+    . s(get_string('serviceusername', helper::COMPONENT)) . '</label>';
+echo '<input type="text" id="cfg_serviceusername" name="serviceusername" class="form-control" value="'
+    . s((string) ($cfg->serviceusername ?? 'lms_service')) . '">';
+echo '</div>';
 
-            <div class="col-md-3">
-                <label class="form-label fw-semibold" for="cfg_servicepassword"><?php echo s(get_string('servicepassword', helper::COMPONENT)); ?></label>
-                <input type="password" id="cfg_servicepassword" name="servicepassword" class="form-control"
-                       placeholder="<?php echo !empty($cfg->servicepassword) ? s(get_string('servicepassword_configured', helper::COMPONENT)) : ''; ?>" autocomplete="new-password">
-            </div>
+echo '<div class="col-md-3">';
+echo '<label class="form-label fw-semibold" for="cfg_servicepassword">'
+    . s(get_string('servicepassword', helper::COMPONENT)) . '</label>';
+echo '<input type="password" id="cfg_servicepassword" name="servicepassword" class="form-control" '
+    . 'placeholder="' . $pwplaceholder . '" autocomplete="new-password">';
+echo '</div>';
 
-            <div class="col-md-6">
-                <label class="form-label fw-semibold" for="cfg_webhooksecret"><?php echo s(get_string('webhooksecret', helper::COMPONENT)); ?></label>
-                <input type="password" id="cfg_webhooksecret" name="webhooksecret" class="form-control"
-                       placeholder="<?php echo !empty($cfg->webhooksecret) ? s(get_string('servicepassword_configured', helper::COMPONENT)) : ''; ?>" autocomplete="new-password">
-                <div class="form-text text-muted"><?php echo s(get_string('webhooksecret_desc', helper::COMPONENT)); ?></div>
-            </div>
+echo '<div class="col-md-6">';
+echo '<label class="form-label fw-semibold" for="cfg_webhooksecret">'
+    . s(get_string('webhooksecret', helper::COMPONENT)) . '</label>';
+echo '<input type="password" id="cfg_webhooksecret" name="webhooksecret" class="form-control" '
+    . 'placeholder="' . $whplaceholder . '" autocomplete="new-password">';
+echo '<div class="form-text text-muted">' . s(get_string('webhooksecret_desc', helper::COMPONENT)) . '</div></div>';
 
-            <div class="col-md-3">
-                <label class="form-label fw-semibold" for="cfg_webhooktolerance"><?php echo s(get_string('webhooktolerance', helper::COMPONENT)); ?></label>
-                <input type="number" id="cfg_webhooktolerance" name="webhooktolerance" class="form-control"
-                       value="<?php echo (int) ($cfg->webhooktolerance ?? 300); ?>">
-            </div>
-        </div>
+echo '<div class="col-md-3">';
+echo '<label class="form-label fw-semibold" for="cfg_webhooktolerance">'
+    . s(get_string('webhooktolerance', helper::COMPONENT)) . '</label>';
+echo '<input type="number" id="cfg_webhooktolerance" name="webhooktolerance" class="form-control" value="'
+    . (int) ($cfg->webhooktolerance ?? 300) . '">';
+echo '</div></div>';
 
-        <hr class="my-4">
-        <h4 class="h6 fw-bold mb-3"><?php echo s(get_string('logsettings_reconciliation', helper::COMPONENT)); ?></h4>
+echo '<hr class="my-4"><h4 class="h6 fw-bold mb-3">'
+    . s(get_string('logsettings_reconciliation', helper::COMPONENT)) . '</h4>';
+echo '<div class="row g-3 mb-4">';
+echo '<div class="col-md-2">';
+echo '<label class="form-label fw-semibold" for="cfg_reconcilegrace">'
+    . s(get_string('reconcilegrace', helper::COMPONENT) . ' ' . get_string('seconds_short', helper::COMPONENT))
+    . '</label>';
+echo '<input type="number" id="cfg_reconcilegrace" name="reconcilegrace" class="form-control" value="'
+    . (int) ($cfg->reconcilegrace ?? 900) . '">';
+echo '</div>';
 
-        <div class="row g-3 mb-4">
-            <div class="col-md-2">
-                <label class="form-label fw-semibold" for="cfg_reconcilegrace"><?php echo s(get_string('reconcilegrace', helper::COMPONENT) . ' ' . get_string('seconds_short', helper::COMPONENT)); ?></label>
-                <input type="number" id="cfg_reconcilegrace" name="reconcilegrace" class="form-control"
-                       value="<?php echo (int) ($cfg->reconcilegrace ?? 900); ?>">
-            </div>
-            <div class="col-md-2">
-                <label class="form-label fw-semibold" for="cfg_reconcilemaxattempts"><?php echo s(get_string('reconcilemaxattempts', helper::COMPONENT)); ?></label>
-                <input type="number" id="cfg_reconcilemaxattempts" name="reconcilemaxattempts" class="form-control"
-                       value="<?php echo (int) ($cfg->reconcilemaxattempts ?? 8); ?>">
-            </div>
-            <div class="col-md-2">
-                <label class="form-label fw-semibold" for="cfg_reconcilemaxage"><?php echo s(get_string('reconcilemaxage', helper::COMPONENT) . ' ' . get_string('seconds_short', helper::COMPONENT)); ?></label>
-                <input type="number" id="cfg_reconcilemaxage" name="reconcilemaxage" class="form-control"
-                       value="<?php echo (int) ($cfg->reconcilemaxage ?? DAYSECS); ?>">
-            </div>
-            <div class="col-md-3">
-                <label class="form-label fw-semibold" for="cfg_logretentiondays"><?php echo s(get_string('logretentiondays', helper::COMPONENT)); ?></label>
-                <input type="number" id="cfg_logretentiondays" name="logretentiondays" class="form-control"
-                       value="<?php echo (int) ($cfg->logretentiondays ?? 30); ?>">
-            </div>
-            <div class="col-md-3">
-                <label class="form-label fw-semibold" for="cfg_errorlogretentiondays"><?php echo s(get_string('errorlogretentiondays', helper::COMPONENT)); ?></label>
-                <input type="number" id="cfg_errorlogretentiondays" name="errorlogretentiondays" class="form-control"
-                       value="<?php echo (int) ($cfg->errorlogretentiondays ?? 90); ?>">
-            </div>
-        </div>
+echo '<div class="col-md-2">';
+echo '<label class="form-label fw-semibold" for="cfg_reconcilemaxattempts">'
+    . s(get_string('reconcilemaxattempts', helper::COMPONENT)) . '</label>';
+echo '<input type="number" id="cfg_reconcilemaxattempts" name="reconcilemaxattempts" class="form-control" value="'
+    . (int) ($cfg->reconcilemaxattempts ?? 8) . '">';
+echo '</div>';
 
-        <div class="mt-4 pt-2 border-top">
-            <button type="submit" class="btn btn-primary"><?php echo s(get_string('savechanges')); ?></button>
-        </div>
-    </form>
-</div>
-<?php
+echo '<div class="col-md-2">';
+echo '<label class="form-label fw-semibold" for="cfg_reconcilemaxage">'
+    . s(get_string('reconcilemaxage', helper::COMPONENT) . ' ' . get_string('seconds_short', helper::COMPONENT))
+    . '</label>';
+echo '<input type="number" id="cfg_reconcilemaxage" name="reconcilemaxage" class="form-control" value="'
+    . (int) ($cfg->reconcilemaxage ?? DAYSECS) . '">';
+echo '</div>';
+
+echo '<div class="col-md-3">';
+echo '<label class="form-label fw-semibold" for="cfg_logretentiondays">'
+    . s(get_string('logretentiondays', helper::COMPONENT)) . '</label>';
+echo '<input type="number" id="cfg_logretentiondays" name="logretentiondays" class="form-control" value="'
+    . (int) ($cfg->logretentiondays ?? 30) . '">';
+echo '</div>';
+
+echo '<div class="col-md-3">';
+echo '<label class="form-label fw-semibold" for="cfg_errorlogretentiondays">'
+    . s(get_string('errorlogretentiondays', helper::COMPONENT)) . '</label>';
+echo '<input type="number" id="cfg_errorlogretentiondays" name="errorlogretentiondays" class="form-control" value="'
+    . (int) ($cfg->errorlogretentiondays ?? 90) . '">';
+echo '</div></div>';
+
+echo '<div class="mt-4 pt-2 border-top">';
+echo '<button type="submit" class="btn btn-primary">' . s(get_string('savechanges')) . '</button>';
+echo '</div></form></div>';
+
 echo $OUTPUT->footer();

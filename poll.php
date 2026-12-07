@@ -22,8 +22,10 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+// phpcs:disable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 define('AJAX_SCRIPT', true);
 require_once(__DIR__ . '/bootstrap.php');
+// phpcs:enable moodle.Files.MoodleInternal.MoodleInternalGlobalState
 
 use assignfeedback_aicorrection\activity_logger;
 use assignfeedback_aicorrection\queue_manager;
@@ -31,7 +33,7 @@ use assignfeedback_aicorrection\queue_manager;
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
 
-$senderror = static function(int $code, string $message): void {
+$senderror = static function (int $code, string $message): void {
     http_response_code($code);
     echo json_encode(['error' => $message], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
@@ -118,7 +120,7 @@ if ($mode === 'queue') {
     foreach ($items as $item) {
         if (in_array($item->visualstatus, ['processing', 'pending_correction', 'failed'], true)) {
             $pendingcorrections++;
-        } elseif ($item->visualstatus === 'pending_publication') {
+        } else if ($item->visualstatus === 'pending_publication') {
             $pendingpublications++;
         }
     }

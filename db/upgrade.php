@@ -62,40 +62,21 @@ function xmldb_assignfeedback_aicorrection_upgrade($oldversion) {
 
     if ($oldversion < 2026091400) {
         $table = new xmldb_table('assignfeedback_aicorrection');
-
         $fields = [
-            new xmldb_field(
-                'promptmode', XMLDB_TYPE_CHAR, '16', null, XMLDB_NOTNULL, null, 'standard', 'itemscores'
-            ),
-            new xmldb_field(
-                'configsnapshot', XMLDB_TYPE_TEXT, null, null, null, null, null, 'promptmode'
-            ),
-            new xmldb_field(
-                'confighash', XMLDB_TYPE_CHAR, '64', null, null, null, null, 'configsnapshot'
-            ),
-            new xmldb_field(
-                'reviewedby', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'reconcileattempts'
-            ),
-            new xmldb_field(
-                'reviewedat', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'reviewedby'
-            ),
+            new xmldb_field('promptmode', XMLDB_TYPE_CHAR, '16', null, XMLDB_NOTNULL, null, 'standard', 'itemscores'),
+            new xmldb_field('configsnapshot', XMLDB_TYPE_TEXT, null, null, null, null, null, 'promptmode'),
+            new xmldb_field('confighash', XMLDB_TYPE_CHAR, '64', null, null, null, null, 'configsnapshot'),
+            new xmldb_field('reviewedby', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'reconcileattempts'),
+            new xmldb_field('reviewedat', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'reviewedby'),
         ];
-
         foreach ($fields as $field) {
             if (!$dbman->field_exists($table, $field)) {
                 $dbman->add_field($table, $field);
             }
         }
 
-        $key = new xmldb_key(
-            'reviewedby',
-            XMLDB_KEY_FOREIGN,
-            ['reviewedby'],
-            'user',
-            ['id']
-        );
+        $key = new xmldb_key('reviewedby', XMLDB_KEY_FOREIGN, ['reviewedby'], 'user', ['id']);
         $dbman->add_key($table, $key);
-
         upgrade_plugin_savepoint(true, 2026091400, 'assignfeedback', 'aicorrection');
     }
 
@@ -128,14 +109,11 @@ function xmldb_assignfeedback_aicorrection_upgrade($oldversion) {
                           AND newer.attemptnumber > g.attemptnumber
                    )";
         $reviewedsubmissions = $DB->get_records_sql($sql, [
-            'published' => 'published',
-            'submitted' => ASSIGN_SUBMISSION_STATUS_SUBMITTED,
+            'published' => 'published', 'submitted' => ASSIGN_SUBMISSION_STATUS_SUBMITTED,
         ]);
-
         foreach ($reviewedsubmissions as $reviewedsubmission) {
             $conditions = [
-                'assignment' => (int) $reviewedsubmission->assignment,
-                'userid' => (int) $reviewedsubmission->userid,
+                'assignment' => (int) $reviewedsubmission->assignment, 'userid' => (int) $reviewedsubmission->userid,
             ];
             $flags = $DB->get_record('assign_user_flags', $conditions);
             if ($flags) {
@@ -147,12 +125,7 @@ function xmldb_assignfeedback_aicorrection_upgrade($oldversion) {
             }
 
             $DB->insert_record('assign_user_flags', (object) [
-                'assignment' => $conditions['assignment'],
-                'userid' => $conditions['userid'],
-                'locked' => 1,
-                'extensionduedate' => 0,
-                'workflowstate' => '',
-                'mailed' => 2,
+                'assignment' => $conditions['assignment'], 'userid' => $conditions['userid'], 'locked' => 1, 'extensionduedate' => 0, 'workflowstate' => '', 'mailed' => 2,
             ]);
         }
 
@@ -161,7 +134,6 @@ function xmldb_assignfeedback_aicorrection_upgrade($oldversion) {
 
     if ($oldversion < 2026092500) {
         $table = new xmldb_table('assignfeedback_aicsim');
-
         if (!$dbman->table_exists($table)) {
             $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
             $table->add_field('assignment', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
@@ -180,13 +152,11 @@ function xmldb_assignfeedback_aicorrection_upgrade($oldversion) {
             $table->add_field('processingtime', XMLDB_TYPE_NUMBER, '10, 2');
             $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
             $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
-
             $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
             $table->add_key('assignment', XMLDB_KEY_FOREIGN, ['assignment'], 'assign', ['id']);
             $table->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
             $table->add_index('jobid', XMLDB_INDEX_NOTUNIQUE, ['jobid']);
             $table->add_index('assignment-time', XMLDB_INDEX_NOTUNIQUE, ['assignment', 'timecreated']);
-
             $dbman->create_table($table);
         }
 
@@ -196,7 +166,6 @@ function xmldb_assignfeedback_aicorrection_upgrade($oldversion) {
 
     if ($oldversion < 2026092501) {
         $table = new xmldb_table('assignfeedback_ailog');
-
         if (!$dbman->table_exists($table)) {
             $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
             $table->add_field('assignment', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
@@ -212,14 +181,12 @@ function xmldb_assignfeedback_aicorrection_upgrade($oldversion) {
             $table->add_field('message', XMLDB_TYPE_TEXT, null, null, XMLDB_NOTNULL);
             $table->add_field('detailsjson', XMLDB_TYPE_TEXT);
             $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
-
             $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
             $table->add_key('assignment', XMLDB_KEY_FOREIGN, ['assignment'], 'assign', ['id']);
             $table->add_index('assignment-time', XMLDB_INDEX_NOTUNIQUE, ['assignment', 'timecreated']);
             $table->add_index('jobid', XMLDB_INDEX_NOTUNIQUE, ['jobid']);
             $table->add_index('submissionid', XMLDB_INDEX_NOTUNIQUE, ['submissionid']);
             $table->add_index('level-time', XMLDB_INDEX_NOTUNIQUE, ['level', 'timecreated']);
-
             $dbman->create_table($table);
         }
 
@@ -229,7 +196,6 @@ function xmldb_assignfeedback_aicorrection_upgrade($oldversion) {
 
     if ($oldversion < 2026092502) {
         $table = new xmldb_table('assignfeedback_aicsim');
-
         if ($dbman->table_exists($table)) {
             $gradefield = new xmldb_field('grade100', XMLDB_TYPE_NUMBER, '6, 2');
             if ($dbman->field_exists($table, $gradefield)) {
@@ -243,6 +209,22 @@ function xmldb_assignfeedback_aicorrection_upgrade($oldversion) {
         }
 
         upgrade_plugin_savepoint(true, 2026092502, 'assignfeedback', 'aicorrection');
+    }
+
+    if ($oldversion < 2026120702) {
+        $simold = new xmldb_table('assignfeedback_aicsim');
+        $simnew = new xmldb_table('assignfeedback_aicorrection_sim');
+        if ($dbman->table_exists($simold) && !$dbman->table_exists($simnew)) {
+            $dbman->rename_table($simold, 'assignfeedback_aicorrection_sim');
+        }
+
+        $logold = new xmldb_table('assignfeedback_ailog');
+        $lognew = new xmldb_table('assignfeedback_aicorrection_log');
+        if ($dbman->table_exists($logold) && !$dbman->table_exists($lognew)) {
+            $dbman->rename_table($logold, 'assignfeedback_aicorrection_log');
+        }
+
+        upgrade_plugin_savepoint(true, 2026120702, 'assignfeedback', 'aicorrection');
     }
 
     return true;

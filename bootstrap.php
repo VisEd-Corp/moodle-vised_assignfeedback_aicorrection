@@ -26,6 +26,8 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+// phpcs:disable moodle.Files.MoodleInternal.MoodleInternalGlobalState
+
 $configcandidates = [
     dirname(__DIR__, 5) . DIRECTORY_SEPARATOR . 'config.php',
 ];
@@ -43,5 +45,4 @@ foreach (array_unique($configcandidates) as $configpath) {
 }
 
 http_response_code(500);
-error_log('assignfeedback_aicorrection: Moodle config.php could not be located');
-exit;
+throw new \RuntimeException('assignfeedback_aicorrection: Moodle config.php could not be located');
